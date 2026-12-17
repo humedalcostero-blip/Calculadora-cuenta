@@ -299,6 +299,14 @@ textarea{font:inherit;font-size:.87rem;width:100%;resize:vertical;border:1px sol
 .guest-box select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;background:white;border:1px solid #b9ccc1;padding:9px;border-radius:10px;color:#153d31;font-size:16px}
 .guest-box small{display:block;margin-top:7px;line-height:1.4;font-size:13px}
 .guest-box[hidden]{display:none}
+</style><style>
+#assignDialog .modal-person-list>[hidden]{display:none!important}
+#nameFilter,#tipMode{width:100%;min-width:0;font-size:16px;padding:10px;border:1px solid #b5cbbc;border-radius:12px;background:white;color:#153d31}
+#filterInfo{display:block;font-size:13px;margin:5px 0 8px;color:#375846}
+#assignDialog .share-dialog-content{max-height:92dvh;overflow-y:auto}
+#assignDialog .assignment-actions{position:sticky;bottom:0;background:#fff;padding:7px 0;z-index:1}
+#assignDialog .modal-person-list{max-height:29dvh}
+#tipMode{margin:4px 0 8px}
 </style></head>
 <body>
 <header class="app-header">
@@ -475,7 +483,9 @@ textarea{font:inherit;font-size:.87rem;width:100%;resize:vertical;border:1px sol
 </div>
 <input id="tip" type="number" inputmode="decimal" min="0" step="any" value="10">
 <span class="help">Acepta porcentajes decimales.</span>
-<p class="muted tip-explainer">La propina se calcula sobre el consumo después de descuentos; se reparte en partes iguales entre quienes marques.</p>
+<label for="tipMode">Reparto de la propina</label>
+<select id="tipMode"><option value="weighted">Según el consumo de cada persona</option><option value="equal">En partes iguales</option></select>
+<p class="muted tip-explainer" id="tipMethod"></p>
 <div class="tip-payer-box"><strong>¿Quiénes pagan propina?</strong><div id="tipPayerChecks" class="checks"></div><div id="tipPayerSummary" class="tip-summary">Todas las personas pagarán propina.</div></div>
 <div class="adjustment-row">
 <div><label for="discount">Descuento total</label><input id="discount" type="number" inputmode="numeric" min="0" value="0"></div>
@@ -550,6 +560,8 @@ textarea{font:inherit;font-size:.87rem;width:100%;resize:vertical;border:1px sol
 <details id="editProductFields" class="advanced-editor"><summary>Editar nombre, precio o cantidad</summary>
 <div class="editor-fields"><label>Nombre del producto<input id="editName" type="text"></label><label>Precio por unidad<input id="editPrice" type="number" min="0.01" step="any" inputmode="decimal"></label><label>Cantidad<input id="editQuantity" type="number" min="1" step="1" inputmode="numeric"></label><label>Descuento de este producto<input id="editProductDiscount" type="number" min="0" step="any" inputmode="decimal" value="0"></label></div></details>
 <div class="split-control"><label for="splitMode">¿Cómo se reparte?</label><select id="splitMode"><option value="equal">En partes iguales</option><option value="units">Según unidades consumidas</option><option value="custom">Montos personalizados</option></select></div>
+<input type="search" id="nameFilter" placeholder="Buscar por nombre…" aria-label="Buscar por nombre" autocomplete="off" enterkeyhint="search">
+<span id="filterInfo" aria-live="polite"></span>
 <div id="assignChecks" class="modal-person-list"></div>
 <div id="assignUnits" class="modal-person-list hidden"></div><div id="assignCustom" class="modal-person-list hidden"></div>
 <p id="assignmentPreview" class="info" aria-live="polite"></p>
@@ -606,7 +618,12 @@ Based on jsqrencode | (C) 2010 tz@execpc.com | GPL v3 License
 </script>
 <script>
 (function(){
-var people=[],guest=-1;
+var people=[],guest=-1,tipMode="weighted";
+el("tipMode").onchange=function(){
+ rememberChange("Reparto de propina actualizado.");
+ tipMode=this.value;
+ calculate();
+};
 function guestInfo(){
  if(guest<0)return "Opcional. Elige a quien no paga y asigna sus consumos normalmente.";
  return people[guest]+" paga $0. Su consumo se divide entre "+(people.length-1)+" "+(people.length===2?"persona":"personas")+". Incluye a "+people[guest]+" al asignar productos.";
@@ -674,7 +691,7 @@ function load(){
     var current=localStorage.getItem("cuenta4_current");
     if(current){
       var data=validateAccount(JSON.parse(current));
-      people=data.people;products=data.products;tipPayers=data.tipPayers;guest=data.guest??-1;receivedPayments=data.received;accountStarted=data.started;
+      people=data.people;products=data.products;tipPayers=data.tipPayers;guest=data.guest??-1;tipMode=data.tipMode||"equal";receivedPayments=data.received;accountStarted=data.started;
       el("tip").value=data.tip;el("discount").value=data.discount;el("surcharge").value=data.surcharge;el("receiptTotal").value=data.receipt;el("historyName").value=data.title;
       return;
     }
@@ -703,7 +720,7 @@ function load(){
     normalizeProducts();
     var savedReceived=JSON.parse(localStorage.getItem("cuenta4_received")||"[]");
     receivedPayments=people.map(function(_,i){return Array.isArray(savedReceived)&&Number.isFinite(savedReceived[i])&&savedReceived[i]>=0?savedReceived[i]:0;});
-  }catch(e){people=[];products=[];tipPayers=[];guest=-1;accountStarted=false;}
+  }catch(e){people=[];products=[];tipPayers=[];guest=-1;tipMode="weighted";accountStarted=false;}
 }
 function status(text){el("status").textContent=text;}
 
@@ -849,6 +866,10 @@ function renderTipPayers(){
 }
 
 function renderTipPayerSummary(){
+  el("tipMode").value=tipMode;
+  el("tipMethod").textContent=tipMode==="weighted"?
+  "Se calcula sobre lo consumido después de descuentos."+(guest>=0?" Incluye el aporte por "+people[guest]+".":"")+" Si excluyes a alguien, los demás cubren la propina total en proporción a su consumo.":
+  "La propina total se divide por igual entre las personas marcadas.";
   var summary=el("tipPayerSummary"),names=[],i;
   if(people.length===0){
     summary.textContent="Agrega personas para elegir quién paga propina.";
@@ -862,7 +883,7 @@ function renderTipPayerSummary(){
     if(isTipPayer(i)){names.push(people[i]);}
   }
   if(names.length===people.length){
-    summary.textContent="Todas las personas pagarán propina.";
+    summary.textContent=tipMode==="weighted"?"Cada persona paga según su consumo.":"Todas las personas pagarán lo mismo de propina.";
   }else if(names.length===1){
     summary.textContent=names[0]+" pagará toda la propina.";
   }else{
@@ -1434,9 +1455,9 @@ function allocation(p,index){
 }
 function productCaption(p){return p.quantity+" × "+moneyExact(p.unitPrice)+(p.discount>0?" · descuento "+moneyExact(p.discount):"");}
 function clearUndo(){undoState=null;undoStack=[];el("undoBar").classList.add("hidden");}
-function snapshot(){return JSON.parse(JSON.stringify({people:people,products:products,tipPayers:tipPayers,guest:guest,received:receivedPayments,tip:el("tip").value,discount:el("discount").value,surcharge:el("surcharge").value,receipt:el("receiptTotal").value,started:accountStarted,title:el("historyName").value}));}
+function snapshot(){return JSON.parse(JSON.stringify({people:people,products:products,tipPayers:tipPayers,guest:guest,tipMode:tipMode,received:receivedPayments,tip:el("tip").value,discount:el("discount").value,surcharge:el("surcharge").value,receipt:el("receiptTotal").value,started:accountStarted,title:el("historyName").value}));}
 function restoreSnapshot(data,resetDrafts){
-  people=data.people;products=data.products;tipPayers=data.tipPayers;guest=data.guest??-1;
+  people=data.people;products=data.products;tipPayers=data.tipPayers;guest=data.guest??-1;tipMode=data.tipMode||"equal";
   receivedPayments=people.map(function(_,i){return num((data.received||[])[i]);});
   accountStarted=Boolean(data.started)&&people.length>0;showingDetails=false;
   el("tip").value=data.tip;el("discount").value=data.discount;el("surcharge").value=data.surcharge;el("receiptTotal").value=data.receipt||"";el("historyName").value=data.title||"";
@@ -1475,7 +1496,38 @@ function addProduct(){
   status("Producto agregado. Puedes asignarlo después.");
 }
 
+const simplifyName=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+const nameFilter=el("nameFilter");
+function filteringList(){
+ return el({equal:"assignChecks",units:"assignUnits",custom:"assignCustom"}[el("splitMode").value]);
+}
+function filterPeople(){
+ const list=filteringList(),parts=simplifyName(nameFilter.value).split(/\s+/);
+ let matches=0;
+ Array.from(list.children).forEach((row,i)=>{
+   row.hidden=!parts.every(part=>simplifyName(people[i]).includes(part));
+   if(!row.hidden)matches++;
+ });
+ const searching=!!nameFilter.value.trim();
+ el("filterInfo").textContent=!matches?"No hay coincidencias. Prueba con otro nombre.":searching?
+   (matches===1?"1 coincidencia":matches+" coincidencias")+" · Se conservan las demás selecciones.":"";
+ el("selectEveryone").textContent=searching?"Seleccionar visibles":"Seleccionar a todos";
+ el("selectNobody").textContent=searching?"Limpiar visibles":"Limpiar selección";
+ el("selectEveryone").disabled=el("selectNobody").disabled=!matches;
+}
+nameFilter.oninput=()=>{filterPeople();filteringList().scrollTop=0};
+nameFilter.onkeydown=e=>{
+ if(e.key!=="Enter"||e.isComposing)return;
+ e.preventDefault();
+ const matches=filteringList().querySelectorAll("label:not([hidden]) input");
+ if(matches.length!==1)return;
+ const input=matches[0];
+ if(input.type==="checkbox"){input.checked=true;nameFilter.value="";updateAssignmentPreview();filteringList().scrollTop=0}
+ else{input.focus();input.select()}
+};
 function openAssignment(index){
+  nameFilter.value="";
+
   var p=products[index],checks=el("assignChecks"),units=el("assignUnits"),custom=el("assignCustom");
   assigningIndex=index;
   el("assignTitle").textContent=p.name;
@@ -1500,9 +1552,10 @@ function openAssignment(index){
     amountRow.append(amountName,amountInput);custom.appendChild(amountRow);
   });
   el("assignmentError").classList.add("hidden");updateAssignmentPreview();
-  document.body.classList.add("modal-open");el("assignDialog").showModal();
+  document.body.classList.add("modal-open");el("assignDialog").showModal();el("assignDialog").scrollTop=0;filteringList().scrollTop=0;
 }
 function updateAssignmentPreview(){
+  filterPeople();
   var mode=el("splitMode").value,isUnits=mode==="units",quantity=num(el("editQuantity").value),price=num(el("editPrice").value),net=Math.max(0,roundCents(quantity*price-num(el("editProductDiscount").value)));
   el("assignChecks").classList.toggle("hidden",mode!=="equal");el("assignUnits").classList.toggle("hidden",!isUnits);el("assignCustom").classList.toggle("hidden",mode!=="custom");
   el("selectEveryone").classList.toggle("hidden",mode!=="equal");
@@ -1596,7 +1649,7 @@ function calculate(){
   var card,title,detailBox,detailLine,detailText,sumPeople=0,difference;
 
   finalPayments=[];personBreakdowns=[];
-  el("adjustmentBadge").textContent=tip+"% de propina"+(discount>0?" · Descuento":"")+(surcharge>0?" · Recargo":"")+" · Toca para ajustar";
+  el("adjustmentBadge").textContent=tip+"% de propina"+(tipMode==="weighted"?" según consumo":" en partes iguales")+(discount>0?" · Descuento":"")+(surcharge>0?" · Recargo":"")+" · Toca para ajustar";
   updateTipPresets();
   renderTipPayerSummary();
   for(i=0;i<people.length;i++){subtotals[i]=0;details[i]=[];}
@@ -1619,8 +1672,19 @@ function calculate(){
     if(isTipPayer(i)){tipPayerCount++;}
   }
   tipPerPerson=tipPayerCount>0?tipTotal/tipPayerCount:0;
+  // The general discount applies uniformly, so pre-discount weights give the same proportions.
+  // Exclude surcharges and reserve the tip for items still awaiting assignment.
+  const sharedConsumption=guest>=0?subtotals[guest]/(people.length-1):0;
+  const weights=subtotals.map((amount,k)=>isTipPayer(k)?amount+sharedConsumption:0);
+  const weightSum=weights.reduce((a,b)=>a+b,0);
+  const readyTip=totalProducts>0?tipTotal*Math.max(0,1-unassignedSubtotal/totalProducts):0;
   for(i=0;i<people.length;i++){
-    tipAmounts[i]=isTipPayer(i)?tipPerPerson:0;
+    if(!isTipPayer(i))tipAmounts[i]=0;
+    else if(tipMode==="equal")tipAmounts[i]=tipPerPerson;
+    else tipAmounts[i]=weightSum>0?readyTip*weights[i]/weightSum:readyTip/tipPayerCount;
+  }
+  if(tipMode==="weighted"&&readyTip>0&&weightSum===0){
+    el("tipPayerSummary").textContent="Quienes pagan la propina no tienen consumo asignado. Se divide por igual entre ellos.";
   }
   grandTotal=baseAfterDiscount+surcharge+tipTotal;
   var invitation=guest>=0&&totalProducts>0?subtotals[guest]*(baseAfterDiscount+surcharge)/totalProducts:0;
@@ -1867,7 +1931,7 @@ function buildGlobalShareText(){
   lines.push("Total de productos: "+moneyExact(calculationSummary.totalProducts||0));
   if(calculationSummary.discount>0){lines.push("Descuento: -"+moneyExact(calculationSummary.discount));}
   if(calculationSummary.surcharge>0){lines.push("Recargo: "+moneyExact(calculationSummary.surcharge));}
-  lines.push("Propina: "+moneyExact(calculationSummary.tipTotal||0));
+  lines.push("Propina "+(tipMode==="weighted"?"según consumo":"en partes iguales")+": "+moneyExact(calculationSummary.tipTotal||0));
   lines.push("TOTAL DE LA CUENTA: "+moneyExact(calculationSummary.grandTotal||0));
   lines.push("");
   if(guest>=0)lines.push("Invitación de "+people[guest]+" dividida entre "+(people.length-1)+" · aporte por persona sin propina "+moneyExact(-personBreakdowns[guest].gift/(people.length-1)));
@@ -2032,7 +2096,7 @@ function validateAccount(raw){
   var payers=raw.tipPayers===undefined?peopleNames.map(function(_,i){return i;}):indices(raw.tipPayers);
   if(peopleNames.length && !payers.length)payers=[0];
   if(raw.received!==undefined&&(!Array.isArray(raw.received)||raw.received.length>peopleNames.length))throw Error("Pagos no válidos.");
-  return {people:peopleNames,products:cleanProducts,tipPayers:payers,guest:Number.isInteger(raw.guest)&&raw.guest>=0&&raw.guest<peopleNames.length&&peopleNames.length>1?raw.guest:-1,received:peopleNames.map(function(_,i){return roundCents(amount((raw.received||[])[i],0));}),tip:String(amount(raw.tip,10)),discount:String(amount(raw.discount,0)),surcharge:String(amount(raw.surcharge,0)),receipt:raw.receipt===undefined||raw.receipt===""?"":String(amount(raw.receipt,0)),started:Boolean(raw.started)&&peopleNames.length>0,title:typeof raw.title==="string"?raw.title.slice(0,100):""};
+  return {people:peopleNames,products:cleanProducts,tipPayers:payers,tipMode:raw.tipMode==="weighted"||(raw.tipMode===undefined&&cleanProducts.length===0)?"weighted":"equal",guest:Number.isInteger(raw.guest)&&raw.guest>=0&&raw.guest<peopleNames.length&&peopleNames.length>1?raw.guest:-1,received:peopleNames.map(function(_,i){return roundCents(amount((raw.received||[])[i],0));}),tip:String(amount(raw.tip,10)),discount:String(amount(raw.discount,0)),surcharge:String(amount(raw.surcharge,0)),receipt:raw.receipt===undefined||raw.receipt===""?"":String(amount(raw.receipt,0)),started:Boolean(raw.started)&&peopleNames.length>0,title:typeof raw.title==="string"?raw.title.slice(0,100):""};
 }
 function accountTotal(data){
   var subtotal=data.products.reduce(function(a,p){return a+p.price;},0),base=Math.max(0,subtotal-num(data.discount));
@@ -2124,7 +2188,7 @@ function resetCalculator(){
   if(window.confirm(products.length?"¿Comenzar una cuenta nueva? La actual se guardará en el historial de este navegador.":"¿Crear una cuenta nueva y borrar los datos actuales?")){
     if(products.length && !archiveCurrent())return;
     clearUndo();
-    people=[];products=[];tipPayers=[];guest=-1;accountStarted=false;showingDetails=false;assigningIndex=-1;finalPayments=[];personBreakdowns=[];
+    people=[];products=[];tipPayers=[];guest=-1;tipMode="weighted";accountStarted=false;showingDetails=false;assigningIndex=-1;finalPayments=[];personBreakdowns=[];
     receivedPayments=[];
     el("tip").value=preferences.defaultTip;el("discount").value="0";el("surcharge").value="0";
     el("receiptTotal").value="";
@@ -2172,8 +2236,16 @@ el("navPeople").onclick=editPeople;
 el("navProducts").onclick=startAccount;
 el("navDetails").onclick=function(){accountStarted=true;showResults();};
 el("quickDetail").onclick=showResults;
-el("selectEveryone").onclick=function(){el("assignChecks").querySelectorAll("input").forEach(function(box){box.checked=true;});updateAssignmentPreview();};
-el("selectNobody").onclick=function(){el("assignChecks").querySelectorAll("input").forEach(function(box){box.checked=false;});el("assignUnits").querySelectorAll("input").forEach(function(input){input.value="0";});el("assignCustom").querySelectorAll("input").forEach(function(input){input.value="0";});updateAssignmentPreview();};
+el("selectEveryone").onclick=function(){
+ filteringList().querySelectorAll("label:not([hidden]) input").forEach(box=>box.checked=true);
+ updateAssignmentPreview();
+};
+el("selectNobody").onclick=function(){
+ filteringList().querySelectorAll("label:not([hidden]) input").forEach(input=>{
+  if(input.type==="checkbox")input.checked=false;else input.value="0";
+ });
+ updateAssignmentPreview();
+};
 el("personName").onkeydown=function(event){if(event.key==="Enter"){addPerson();}};
 el("startAccount").onclick=startAccount;
 el("editPeople").onclick=editPeople;
