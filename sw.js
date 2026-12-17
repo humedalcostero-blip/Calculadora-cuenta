@@ -1,9 +1,14 @@
-const prefix='cc-lector-',cacheName=prefix+'v1';
+const prefix='cc-lector-',cacheName=prefix+'v2';
 const root=self.registration.scope;
 const allowed=['lector/motor.txt','lector/runtime.wasm','lector/rec.bin','lector/det.bin','lector/ort.js'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(cacheName);
- await cache.add(new Request(new URL('index.html',root),{cache:'reload'}));
+ const shell=['index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+ await cache.addAll(shell.map(path=>new Request(new URL(path,root),{cache:'reload'})));
+ if((await caches.keys()).includes(prefix+'v1')){
+  const old=await caches.open(prefix+'v1');
+  for(const name of allowed){const saved=await old.match(new URL(name,root));if(saved)await cache.put(new URL(name,root),saved)}
+ }
  await self.skipWaiting()
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
@@ -21,7 +26,7 @@ self.addEventListener('fetch',event=>{
  catch{return cache.match(new URL('index.html',root))}
  })());return
  }
- if(!allowed.includes(path))return;
+ if(!allowed.includes(path)&&!['manifest.webmanifest','icon-192.png','icon-512.png'].includes(path))return;
  event.respondWith((async()=>{
  let cache=await caches.open(cacheName),found=await cache.match(req);
  if(found)return found;
