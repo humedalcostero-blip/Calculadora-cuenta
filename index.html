@@ -287,6 +287,37 @@ dialog::backdrop{background:#001d19a6}
 #suggestSplit{font-size:13px;padding:5px 8px;margin:0 0 4px;min-height:32px}
 #plusTitle{margin:0}
 #productList>div{touch-action:pan-y pinch-zoom}
+
+#plusBody .liveQR{width:min(100%,330px);max-height:45dvh;image-rendering:pixelated}
+#plusBody .liveHead{background:var(--forest);color:#fff;border-radius:16px;padding:14px 16px;display:grid;gap:7px}
+#plusBody .liveHead small{color:#e7f4e7}
+#plusBody .liveHead strong{color:var(--lime)}
+#plusBody .liveSeat{display:flex;align-items:center;gap:10px;min-height:48px;justify-content:flex-start;text-align:left;white-space:normal}
+#plusBody .liveSeat small{margin-left:auto}
+#plusBody .liveSeat:disabled{opacity:.72}
+#plusBody .liveActive{border-color:var(--green);background:var(--tint)}
+#plusBody .liveControls{display:flex;align-items:center;gap:8px}
+#plusBody .liveControls small{margin-right:auto}
+#plusBody .liveControls button{font-size:22px;width:46px;min-height:42px}
+#plusBody .liveControls output{font-weight:700;min-width:24px;text-align:center}
+#plusBody .livePin{position:sticky;top:0;padding:6px 0;z-index:2;background:var(--bg)}
+#plusBody .livePin:empty{display:none}
+#plusBody .livePin p{margin:0}
+#plusBody .liveGroup{display:grid;gap:9px}
+#plusBody .liveGroup:empty{display:none}
+#plusBody .liveClose{min-height:42px}
+#plusBody .liveSummary{display:flex;flex-wrap:wrap;gap:6px}
+#plusBody .liveSummary span{padding:6px 10px;background:var(--soft);border-radius:16px;font-size:13px}
+#plusBody .liveSummary .online{background:var(--tint);color:var(--green)}
+#plusBody .liveLink{max-height:85px}
+#plusBody .liveItem{padding:11px 13px;gap:6px}
+#plusBody .liveItem small{margin:0;line-height:1.3}
+#plusBody .liveTop{display:flex;gap:6px;align-items:baseline;justify-content:space-between}
+#plusBody .liveTop small{text-align:right;flex-shrink:0;max-width:45%}
+#plusBody .liveDetail{padding:8px 0;border-bottom:1px solid var(--edge)}
+#plusBody .liveDetail small{margin:4px 0}
+#plusBody .liveItem .tick{margin:0}
+#plusBody .livePin{pointer-events:none}
 </style></head><body>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
 <defs>
@@ -2823,7 +2854,7 @@ el('prepare').onclick=async()=>{
  try{
   if(!navigator.serviceWorker)throw Error();
   await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(reject,12000))]);
-  const cache=await caches.open('cc-lector-v4');
+  const cache=await caches.open('cc-lector-v5');
   for(const name of assets)if(!await cache.match(name))await cache.add(name);
   await offlineState()
  }catch{el('storageInfo').textContent='No se pudo descargar el lector. Revisa tu conexión y el espacio disponible.'}
@@ -2919,13 +2950,409 @@ function tableKey(rows){
  return rules.desk+'-'+(h>>>0).toString(36)
 }
 function tablePacket(){let rows=tableRows();return ['M',tableKey(rows),people.slice(),rows]}
-function tableMenu(){
- const box=tool('Mesa por QR');
- box.append(node('p','Comparte solo con la mesa. El código incluye nombres, consumos, precios y asignaciones. Cada persona elige en su celular y te muestra su respuesta. No se sincroniza en vivo.'),
- primary('Mostrar QR de la mesa',()=>drawPacket(tablePacket())),
- action('Leer una respuesta',readCode),action('Configurar platos compartidos',()=>sharingOptions(tableMenu)),
- node('p','Sin conexión, todos deben haber abierto la app antes. En Inicio, pulsa Leer QR. Los cambios de platos o participantes requieren otro código.'))
+// Mesa en vivo. La conexión de cada persona termina en el equipo organizador.
+// Solo ese equipo valida existencias y guarda cambios en la cuenta.
+let activeTable=null,peerReady=null;
+const liveEncoder=new TextEncoder();
+function peerLibrary(){
+ if(window.Peer)return Promise.resolve();
+ if(!peerReady)peerReady=new Promise((resolve,reject)=>{
+  const script=node('script');script.src='./lector/peerjs.min.js';
+  script.onload=()=>window.Peer?resolve():reject();script.onerror=reject;
+  document.head.append(script)
+ }).catch(()=>{peerReady=null;throw Error('No se pudo cargar el módulo de la mesa.')});
+ return peerReady
 }
+function liveServer(text){
+ if(!text)return '';
+ const url=new URL(text);
+ if(text.length>220||url.protocol!=='https:'||url.username||url.password||url.hash||url.search||!/^[a-zA-Z0-9./_-]*$/.test(url.pathname))throw Error();
+ return url.origin+url.pathname
+}
+function tableMenu(){
+ const box=tool('Mesa por QR'),live=part(box);
+ live.append(node('h3','En vivo · Un solo QR'),node('p','Cada persona escanea, elige su nombre y marca lo que consumió. Los cambios se guardan al instante en este celular.'),
+ node('small','Usen la misma Wi-Fi si es posible. Por defecto, PeerJS y Google STUN usan internet para conectar los equipos. La cuenta viaja cifrada entre ellos. El lector, la foto y los datos bancarios quedan en tu dispositivo.'));
+ const options=node('details');options.append(node('summary','Conexión local avanzada'));
+ const server=field(options,'PeerServer propio (opcional)');server.placeholder='https://servidor.local:9000/';
+ options.append(node('p','Para una red privada con PeerServer y HTTPS de confianza. Sin servidores externos de conexión. Con la app descargada en todos los equipos, también funciona sin internet.'));
+ const launch=primary('Iniciar mesa en vivo',()=>{
+  let via;try{via=liveServer(server.value.trim())}catch{return alert('Revisa la dirección HTTPS de PeerServer. Deja el campo vacío para usar la conexión habitual.')}
+  if(!validTable(people,tableRows())||liveEncoder.encode(JSON.stringify([people,tableRows()])).length+products.length*people.length*12>48000)return alert('Esta mesa es demasiado grande para el modo en vivo. Usa Pasar el celular.');
+  runLive({room:'cc-'+newDesk(),secret:newDesk()+newDesk()+newDesk().slice(0,16),via},true)
+ });
+ launch.id='startLive';live.append(launch,action('Configurar platos compartidos',()=>sharingOptions(tableMenu)),options);
+ const offline=part(box);
+ offline.append(node('h3','Sin internet · QR de ida y vuelta'),node('small','Cada participante muestra su respuesta para que la leas. Todos deben haber abierto antes la app.'),
+ action('Mostrar QR de la mesa',()=>drawPacket(tablePacket())),action('Leer una respuesta',readCode))
+}
+function inviteLive(text){
+ const box=tool('Invitación a la mesa');
+ try{
+  const match=text.split('#mesa=')[1].match(/^(cc-[a-f0-9]{24})\.([a-f0-9]{64})(?:~(.{1,720}))?$/);
+  if(!match)throw Error();
+  const info={room:match[1],secret:match[2],via:liveServer(decodeURIComponent(match[3]||''))};
+  box.append(node('h3','Elige tus consumos en vivo'),node('p','Únete solo si conoces a quien muestra el código. Los demás verán tu nombre y tu selección. Tu cuenta personal no se modifica.'),
+  node('p',info.via?'La invitación usa este PeerServer privado. Continúa solo si lo reconoces.':'Para conectar los equipos se usarán PeerJS y Google STUN. Los consumos se envían directamente a quien organiza.'));
+  if(info.via)box.append(node('strong',info.via));
+  const join=primary('Unirme a la mesa',()=>runLive(info,false));join.id='joinLive';box.append(join)
+ }catch{box.append(node('p','Código inválido. Pide el QR de la mesa en vivo.','warning'))}
+}
+// La clave viaja en el fragmento del enlace. No forma parte del identificador de señalización.
+// Cada enlace WebRTC usa mensajes autenticados, ordenados y ligados a su dirección y conexión.
+function secureChannel(conn,key,hosting,receive,failed){
+ let tx=Promise.resolve(),rx=Promise.resolve(),sent=0,got=0,closed=false;
+ const aad=(host,n)=>liveEncoder.encode('cc1/'+conn.connectionId+'/'+(host?'H':'P')+'/'+n);
+ const fail=()=>{if(!closed){closed=true;failed()}};
+ conn.on('error',fail);conn.on('close',fail);
+ conn.on('data',payload=>{
+  rx=rx.then(async()=>{
+   if(closed)return;
+   if(payload instanceof Blob)payload=await payload.arrayBuffer();
+   if(!(payload instanceof ArrayBuffer)||payload.byteLength>60000||payload.byteLength<29)throw Error();
+   const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(payload,0,12),additionalData:aad(!hosting,got++)},key,payload.slice(12));
+   if(!closed)receive(JSON.parse(new TextDecoder().decode(clear)))
+  }).catch(fail)
+ });
+ return {
+  send(data){
+   const bytes=liveEncoder.encode(JSON.stringify(data));
+   tx=tx.then(async()=>{
+    if(closed)return;
+    if(bytes.length>59972||!conn.open)throw Error();
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(hosting,sent++)},key,bytes);
+    if(!closed){const packet=new Uint8Array(12+encrypted.byteLength);packet.set(iv);packet.set(new Uint8Array(encrypted),12);conn.send(packet.buffer)}
+   }).catch(fail);
+   return tx
+  },
+  close(){closed=true;conn.close()}
+ }
+}
+function runLive(info,hosting){
+ if(activeTable)return;
+ const box=tool(hosting?'Mesa en vivo':'Conectar con la mesa');
+ const session={};activeTable=session;
+ const alive=()=>activeTable===session;
+ const closeBtn=plusDialog.querySelector('[data-close]'),oldClick=closeBtn.onclick;
+ const me={seat:-1,token:newDesk(),ready:true},clients=new Set(),seatsDone=new Set();
+ if(hosting)clients.add(me);
+ const names=hosting?people.slice():[],initial=hosting?tableKey(tableRows()):'';
+ let peer,key,link,roomState,ready=false,closing=false,screen='',pending=0,seq=0,remembered=false,attempts=0,version=0;
+ let connectTimer,heartbeat,answerTimer,reconnectTimer,signalTimer,wake;
+ const statusLine=node('div',null,'liveHead'),statusTitle=node('strong'),statusText=node('small'),network=node('p',null,'warning');
+ statusLine.append(statusTitle,statusText);statusLine.setAttribute('role','status');network.hidden=true;
+ const qrArea=node('div',null,'liveGroup'),roster=node('div',null,'liveSummary'),body=node('div',null,'liveGroup'),notice=node('div',null,'livePin'),foot=node('div',null,'pin');
+ const exit=action(hosting?'Cerrar mesa y revisar':'Salir de la mesa',()=>finish(true));exit.classList.add('liveClose');exit.id='endLive';foot.append(exit);
+ const overview=node('details'),summary=node('summary','Ver reparto de la mesa'),breakdown=node('div',null,'liveGroup');
+ overview.append(summary,breakdown);overview.hidden=true;
+ box.append(statusLine,network,qrArea,roster,overview,notice,body,foot);
+ overview.ontoggle=()=>{if(overview.open)showBreakdown()};
+ function showBreakdown(){
+  if(!hosting||!roomState)return;
+  breakdown.replaceChildren();
+  roomState.rows.forEach(([name,q,price,m,a],k)=>{
+   const row=node('div',null,'liveDetail');
+   const remaining=m==='u'?q-sumOf(a.map(t=>t[1])):0;
+   const pending=m==='x'?pendingAmount(products[k])>0:remaining>0||!a.length;
+   row.append(node('strong',name+' · '+moneyExact(price)),node('small',a.map(([i,n])=>names[i]+(n>1?' × '+n:'')).join(', ')||'Sin asignar'));
+   if(pending&&price>0)row.append(node('small',remaining?'Faltan '+remaining+' de '+q:'Revisar reparto','warning'));
+   breakdown.append(row)
+  })
+ }
+ statusTitle.textContent='Conectando…';statusText.textContent='Mantén esta ventana abierta.';
+ closeBtn.onclick=()=>finish(true);
+ function cancel(e){e.preventDefault();finish(true)}
+ plusDialog.addEventListener('cancel',cancel);plusDialog.addEventListener('close',onClose);
+ function onClose(){if(alive())finish(false)}
+ function leave(){if(alive()){shutdown();if(plusDialog.open)endTool()}}
+ window.addEventListener('pagehide',leave);
+ async function keepAwake(){
+  if(!hosting||!navigator.wakeLock||document.hidden||!alive())return;
+  try{const lock=await navigator.wakeLock.request('screen');if(!alive())lock.release();else wake=lock}catch{}
+ }
+ function visible(){
+  if(!alive()||document.hidden)return;
+  if(!wake||wake.released)keepAwake();
+  if(peer?.disconnected&&!peer.destroyed)try{peer.reconnect()}catch{}
+  if(!hosting&&ready&&link)link.send({type:'ping'})
+ }
+ document.addEventListener('visibilitychange',visible);
+ function shutdown(){
+  if(!alive())return;
+  activeTable=null;clearTimeout(connectTimer);clearTimeout(answerTimer);clearTimeout(reconnectTimer);clearInterval(heartbeat);clearTimeout(signalTimer);
+  document.removeEventListener('visibilitychange',visible);window.removeEventListener('pagehide',leave);
+  plusDialog.removeEventListener('cancel',cancel);plusDialog.removeEventListener('close',onClose);
+  closeBtn.onclick=oldClick;wake?.release().catch(()=>{});
+  const p=peer;
+  if(hosting){for(const c of clients)if(c!==me&&c.ready)c.link.send({type:'end'})}
+  setTimeout(()=>p?.destroy(),350)
+ }
+ function finish(ask){
+  if(!alive()||closing)return;
+  if(ask&&hosting&&ready&&!confirm('¿Cerrar la mesa para todos? Se conservarán los consumos recibidos.'))return;
+  if(ask&&!hosting&&pending&&!confirm('Hay una selección sin confirmar. ¿Salir de todos modos?'))return;
+  const review=hosting&&ready;closing=true;shutdown();
+  if(plusDialog.open)endTool();
+  if(review){startAccount();renderAll();window.scrollTo(0,0)}
+ }
+ function stopped(reason,ended=false){
+  if(!alive())return;
+  shutdown();const pane=tool(ended?'Mesa cerrada':'Conexión interrumpida');
+  pane.append(node('p',reason,ended?'banner':'warning'));
+  if(!ended)pane.append(primary('Volver a intentar',()=>runLive(info,hosting)));
+  if(hosting)pane.append(action('Otras formas de reparto',tableMenu));
+  pane.append(action('Cerrar',endTool))
+ }
+ function warn(text){network.hidden=!text;network.textContent=text}
+ function say(text,error=false){
+  notice.replaceChildren();
+  if(text){const p=node('p',text,error?'warning':'banner');p.setAttribute('role','status');notice.append(p)}
+ }
+ function showQR(){
+  const url=location.href.split(/[?#]/)[0]+'#mesa='+info.room+'.'+info.secret+(info.via?'~'+encodeURIComponent(info.via):'');
+  const d=node('details');d.open=true;d.className='liveInvite';
+  d.append(node('summary','Mostrar u ocultar el QR'));
+  const canvas=node('canvas',null,'liveQR');canvas.id='roomQR';
+  new QRious({element:canvas,value:url,size:840,padding:52,level:'M'});
+  const area=node('textarea',null,'liveLink');area.value=url;area.readOnly=true;area.hidden=true;area.setAttribute('aria-label','Enlace privado');
+  const copy=action('Copiar enlace',async()=>{try{await navigator.clipboard.writeText(url);copy.textContent='Enlace copiado'}catch{area.hidden=false;area.select()}});
+  d.append(canvas,node('small','Muestra este QR solo a la mesa. Quien tenga el enlace podrá ver los consumos y elegir un nombre libre. Mantén la pantalla abierta.'),copy,area);
+  qrArea.append(d)
+ }
+ function state(){
+  return {names,rows:tableRows(),invited:seats().filter(invited),busy:[...clients].filter(c=>c.ready&&c.seat>=0).map(c=>c.seat),done:[...seatsDone],version}
+ }
+ function broadcast(who=null,ack=0,error=''){
+  if(!alive()||!hosting)return;
+  roomState=state();
+  for(const c of clients)if(c.ready&&c!==me)c.link.send({type:'state',state:roomState,seat:c.seat,ack:c===who?ack:0,error:c===who?error:''});
+  if(who===me)respond(ack,error);
+  render()
+ }
+ function process(c,msg){
+  if(!alive()||!hosting||!clients.has(c)||!c.ready)return;
+  if(!Number.isSafeInteger(msg.id)||msg.id<=0)return;
+  const fail=message=>broadcast(c,msg.id,message);
+  if(initial!==tableKey(tableRows()))return stopped('La cuenta cambió. Inicia una mesa nueva para repartirla.');
+  if(msg.type==='seat'){
+   if(!Number.isInteger(msg.seat)||msg.seat<0||msg.seat>=names.length)return fail('Nombre no válido.');
+   if([...clients].some(a=>a!==c&&a.seat===msg.seat))return fail('Esa persona ya está conectada. Elige tu propio nombre.');
+   c.seat=msg.seat
+  }else if(msg.type==='free'){c.seat=-1}
+  else if(c.seat<0)return fail('Elige tu nombre antes de marcar.');
+  else if(msg.type==='done'){seatsDone.add(c.seat)}
+  else if(msg.type==='edit'){seatsDone.delete(c.seat)}
+  else if(msg.type==='change'){
+   const k=msg.k,i=c.seat;
+   if(!Number.isInteger(k)||k<0||k>=products.length||!Number.isSafeInteger(msg.value)||msg.value<0||seatsDone.has(i))return fail('Revisa tu selección.');
+   const p=products[k],[,quantity,,mode,pairs]=tableRows()[k],assigned=new Map(pairs);
+   const before=assigned.get(i)||0;
+   if(msg.before!==before||mode==='x'||Math.abs(msg.value-before)!==1)return fail('El reparto cambió. Vuelve a elegir.');
+   if(mode==='u'&&sumOf(pairs.map(t=>t[1]))-before+msg.value>quantity)return fail('Se acabó '+p.name+'. Otra persona tomó la última unidad.');
+   if(mode==='e'&&msg.value>1)return fail('Ese plato se comparte.');
+   if(!remembered){rememberChange('Reparto de la mesa en vivo.');remembered=true}
+   if(msg.value)assigned.set(i,msg.value);else assigned.delete(i);
+   p.people=[...assigned.keys()].sort((a,b)=>a-b);p.mode=mode==='u'?'units':'equal';p.shared=mode==='e';
+   p.units=mode==='u'?names.map((_,j)=>assigned.get(j)||0):[];p.amounts=[];
+   version++;renderAll()
+  }else return;
+  broadcast(c,msg.id)
+ }
+ function respond(ack,error){
+  if(!pending||ack!==pending)return;
+  clearTimeout(answerTimer);pending=0;
+  if(error)say(error,true);
+  else{say('');buzz()}
+ }
+ function send(data){
+  if(!alive()||!ready||pending)return;
+  pending=++seq;data.id=pending;
+  if(hosting)process(me,data);
+  else{
+   say('Esperando confirmación…');render();link.send(data);
+   answerTimer=setTimeout(()=>{if(alive()&&pending===data.id)lost()},10000)
+  }
+ }
+ let refresh=()=>{};
+ function render(){
+  if(!ready||!roomState||!alive())return;
+  const s=roomState,seat=me.seat,done=s.done.includes(seat);
+  const left=hosting?products.filter(p=>pendingAmount(p)>.001).length:0;
+  statusTitle.textContent=hosting?s.done.length+' de '+s.names.length+' listos · '+s.busy.length+' en la mesa':seat<0?'En línea · Elige tu nombre':s.names[seat]+(s.invited.includes(seat)?' · Invitación':'')+(done?' · Listo':'');
+  statusText.textContent=hosting?(left?productCount(left)+' por asignar':'Revisa el reparto al cerrar')+' · '+s.version+' cambios':seat<0?'Solo puedes usar un nombre libre.':done?'Tu selección está guardada en la mesa.':pending?'Enviando…':'Cada cambio se guarda en el celular de quien organiza.';
+  if(hosting){
+   overview.hidden=false;
+   summary.textContent='Ver reparto · '+productCount(s.rows.length);
+   if(overview.open)showBreakdown();
+   roster.replaceChildren(...s.names.map((n,i)=>node('span',(s.done.includes(i)?'✓ ':s.busy.includes(i)?'● ':'')+n+(s.invited.includes(i)?' 🎂':''),s.busy.includes(i)?'online':'')));
+   if(!el('storageNotice').classList.contains('hidden'))warn('El navegador no permite guardar en este equipo. No recargues hasta terminar.')
+  }
+  const next=String(seat)+'/'+done;
+  if(next!==screen){
+   screen=next;body.replaceChildren();foot.replaceChildren(exit);exit.hidden=false;
+   if(seat<0){
+    const prompt=node('h3',hosting?'¿Quién eres tú?':'Participantes');body.append(prompt);
+    const search=field(body,'Buscar nombre');search.parentNode.hidden=s.names.length<6;
+    const buttons=s.names.map((name,i)=>{
+     const btn=action('',()=>send({type:'seat',seat:i}));btn.classList.add('liveSeat');btn.dataset.seat=i;
+     btn.append(badge(name),node('span',name+(s.invited.includes(i)?' 🎂':'')),node('small'));body.append(btn);return btn
+    });
+    search.oninput=()=>buttons.forEach((b,i)=>b.hidden=!simplifyName(s.names[i]).includes(simplifyName(search.value)));
+    refresh=()=>buttons.forEach((b,i)=>{
+     const busy=roomState.busy.includes(i);b.disabled=!!pending||busy;
+     b.lastChild.textContent=busy?'En uso':roomState.done.includes(i)?'Revisar':'Elegir'
+    })
+   }else{
+    const header=node('div',null,'spread'),change=action('Cambiar nombre',()=>send({type:'free'}));
+    header.append(node('h3',s.names[seat]+(s.invited.includes(seat)?' · Invitación':'')),change);body.append(header);
+    if(hosting){qrArea.firstChild.open=false;overview.open=false;plusDialog.scrollTop=0}
+    const amount=node('p'),items=node('div',null,'liveGroup');
+    const filter=field(body,'Buscar producto');filter.parentNode.hidden=done||s.rows.length<6;
+    const mine=tick(body,'Ver solo lo mío',false,()=>refresh());mine.parentNode.hidden=done;
+    body.append(items,amount);
+    const actionBtn=primary(done?'Editar mi selección':'Ya elegí mis consumos',()=>send({type:done?'edit':'done'}));actionBtn.id='liveDone';
+    if(done)body.append(actionBtn);
+    else{
+     body.append(exit);foot.replaceChildren(actionBtn);
+     if(hosting)exit.textContent='Cerrar mesa y revisar'
+    }
+    if(done)body.append(node('small',hosting?'Mantén la mesa abierta hasta que todos terminen.':'Puedes salir. Tus consumos quedan guardados en el celular de quien organiza.'));
+    const rows=s.rows.map(([name,q,price,kind],k)=>{
+     const card=part(items);card.dataset.liveRow=k;card.classList.add('liveItem');
+     const title=node('strong',name),cost=node('small',q>1?q+' × '+moneyExact(price/q)+' · '+moneyExact(price):moneyExact(price));
+     const ctrls=node('div',null,'liveControls'),available=node('small'),claimed=node('small');
+     const top=node('div',null,'liveTop');top.append(title,cost);card.append(top,ctrls,claimed);ctrls.append(available);let prev=0;
+     const step=delta=>send({type:'change',k,before:prev,value:prev+delta});
+     const minus=action('−',()=>step(-1)),plus=action('+',()=>step(1)),count=node('output');
+     minus.setAttribute('aria-label','Quitar '+name);plus.setAttribute('aria-label','Agregar '+name);
+     let share;
+     if(!done&&kind==='u')ctrls.append(minus,count,plus);
+     if(!done&&kind==='e')share=tick(ctrls,'Compartir',false,on=>step(on?1:-1));
+     return ()=>{
+      const a=roomState.rows[k][4];prev=new Map(a).get(seat)||0;
+      const rest=q-sumOf(a.map(t=>t[1]));
+      card.hidden=!!((done||mine.checked)&&!prev||!done&&filter.value&&!simplifyName(name).includes(simplifyName(filter.value)));
+      card.classList.toggle('liveActive',!!prev);
+      minus.disabled=!!pending||prev===0;plus.disabled=!!pending||rest<=0;count.textContent=prev;
+      if(share){if(!pending)share.checked=!!prev;share.disabled=!!pending}
+      available.textContent=kind==='x'?'Importes personalizados · editar con quien organiza':kind==='e'?'En partes iguales':done?prev+' para mí':rest===0?'Agotado':rest===1?'Queda 1':rest+' disponibles';
+      claimed.hidden=!a.length;claimed.textContent=a.map(([i,n])=>roomState.names[i]+(n>1?' × '+n:'')).join(' · ');
+      return !prev||kind==='x'?0:kind==='u'?price*prev/q:price/a.length
+     }
+    });
+    refresh=()=>{
+     const total=sumOf(rows.map(update=>update()));
+     amount.textContent='Mi consumo provisional '+moneyExact(total)+' · Sin descuentos, propina, invitaciones ni montos personalizados.';
+     change.disabled=actionBtn.disabled=!!pending
+    };
+    filter.oninput=()=>refresh();
+    if(done||!hosting)plusDialog.scrollTop=0
+   }
+  }
+  refresh()
+ }
+ function drop(c){
+  if(!clients.delete(c))return;
+  c.link?.close();if(c.ready&&alive())broadcast()
+ }
+ function incoming(conn){
+  if(!alive()||!hosting||conn.serialization!=='raw'||clients.size>=Math.max(16,names.length+5)){conn.close();return}
+  const c={seat:-1,ready:false,seen:Date.now()};clients.add(c);
+  c.link=secureChannel(conn,key,true,msg=>{
+   if(!clients.has(c)||!alive())return;
+   c.seen=Date.now();
+   if(!c.ready){
+    if(msg.type!=='hello'||typeof msg.token!=='string'||!/^[a-f0-9]{24}$/.test(msg.token))return drop(c);
+    c.token=msg.token;
+    const old=[...clients].find(a=>a!==me&&a!==c&&a.token===msg.token);
+    if(old){c.seat=old.seat;clients.delete(old);old.link.close()}
+    if(c.seat===-1&&Number.isInteger(msg.seat)&&msg.seat>=0&&msg.seat<names.length&&![...clients].some(a=>a.seat===msg.seat))c.seat=msg.seat;
+    c.ready=true;broadcast();return
+   }
+   if(msg.type==='ping'){c.link.send({type:'pong'});return}
+   if(!['seat','free','change','edit','done'].includes(msg.type))return drop(c);
+   process(c,msg)
+  },()=>drop(c))
+ }
+ let lastRx=0,round=0;
+ function lost(){
+  if(!alive()||hosting||closing)return;
+  round++;clearTimeout(connectTimer);clearTimeout(answerTimer);clearTimeout(reconnectTimer);
+  ready=false;pending=0;link?.close();link=null;
+  body.hidden=true;notice.replaceChildren();statusTitle.textContent='Volviendo a conectar…';
+  statusText.textContent='Revisa tu selección cuando vuelva la conexión.';
+  if(++attempts>2)return stopped('No pudimos conectar con la mesa. Comprueba que siga abierta, intenta con la misma Wi-Fi o usa los QR de ida y vuelta.');
+  reconnectTimer=setTimeout(()=>{if(!alive())return;if(peer?.open)dial();else if(peer&&!peer.destroyed&&peer.disconnected){try{peer.reconnect()}catch{lost()}waitLimit()}else lost()},1200*attempts)
+ }
+ function waitLimit(){
+  clearTimeout(connectTimer);connectTimer=setTimeout(()=>{
+   if(!alive())return;
+   if(hosting)stopped('No se pudo abrir la mesa. Comprueba la conexión o usa los QR de ida y vuelta.');
+   else lost()
+  },14000)
+ }
+ function dial(){
+  if(!alive()||hosting||ready||link)return;
+  const id=++round;waitLimit();
+  const conn=peer.connect(info.room,{serialization:'raw',reliable:true});
+  if(!conn)return lost();
+  link=secureChannel(conn,key,false,msg=>{
+   if(!alive()||id!==round)return;
+   lastRx=Date.now();
+   if(msg.type==='pong')return;
+   if(msg.type==='end')return stopped('Quien organiza cerró la mesa. Los cambios confirmados quedaron guardados en su dispositivo.',true);
+   const s=msg.state;
+   if(msg.type!=='state'||!validTable(s.names,s.rows)||!Array.isArray(s.busy)||!Array.isArray(s.invited)||!Array.isArray(s.done)||!Number.isInteger(msg.seat)||msg.seat< -1||msg.seat>=s.names.length)throw Error();
+   if(roomState&&JSON.stringify(roomState.names)!==JSON.stringify(s.names))throw Error();
+   clearTimeout(connectTimer);clearTimeout(reconnectTimer);
+   if(!ready){if(attempts)say('Conexión recuperada. Revisa lo que quedó marcado.');warn('');screen=''}
+   attempts=0;ready=true;body.hidden=false;roomState=s;me.seat=msg.seat;
+   el('plusTitle').textContent='Mesa en vivo';respond(msg.ack,msg.error);render()
+  },()=>{if(id===round)lost()});
+  conn.on('open',()=>{if(alive()&&id===round)link.send({type:'hello',token:me.token,seat:me.seat})})
+ }
+ function disconnected(){
+  if(!alive()||peer.destroyed)return;
+  warn('Se interrumpió el acceso a nuevas conexiones. Las conexiones directas activas pueden seguir funcionando.');
+  clearTimeout(signalTimer);
+  signalTimer=setTimeout(()=>{if(alive()&&peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch{}},3000)
+ }
+ async function begin(){
+  if(!window.RTCPeerConnection||!crypto.subtle)return stopped('Este navegador no admite la conexión cifrada. Usa el modo de ida y vuelta.');
+  waitLimit();await peerLibrary();
+  key=await crypto.subtle.importKey('raw',Uint8Array.from(info.secret.match(/../g),h=>parseInt(h,16)),{name:'AES-GCM'},false,['encrypt','decrypt']);
+  if(!alive())return;
+  const options={secure:true,config:{iceServers:info.via?[]:[{urls:'stun:stun.l.google.com:19302'}],iceTransportPolicy:'all'}};
+  if(info.via){const u=new URL(info.via);Object.assign(options,{host:u.hostname,port:+u.port||443,path:u.pathname})}
+  peer=new Peer(hosting?info.room:'guest-'+newDesk(),options);
+  peer.on('connection',incoming);peer.on('call',call=>call.close());
+  peer.on('open',()=>{
+   if(!alive())return;
+   clearTimeout(connectTimer);clearTimeout(reconnectTimer);clearTimeout(signalTimer);warn('');
+   if(hosting){
+    if(!ready){ready=true;showQR();keepAwake();broadcast()}
+   }else if(!ready&&!link)dial()
+  });
+  peer.on('error',e=>{
+   if(!alive())return;
+   if(e.type==='peer-unavailable'&&hosting)return;
+   if(e.type==='network'&&ready&&!peer.destroyed){disconnected();return}
+   if(e.type==='peer-unavailable'&&!hosting)return lost();
+   if(e.type==='webrtc'&&hosting){warn('Un equipo no pudo unirse. Comprueba la red y vuelve a intentar.');return}
+   if(ready&&!peer.destroyed){if(!hosting&&!link)lost();else disconnected();return}
+   stopped('No se pudo iniciar la conexión. Comprueba la red y el código o usa el modo de ida y vuelta.')
+  });
+  peer.on('disconnected',disconnected);
+  heartbeat=setInterval(()=>{
+   if(!alive())return;
+   if(hosting){for(const c of clients)if(c!==me&&Date.now()-c.seen>(c.ready?60000:18000))drop(c)}
+   else if(ready&&link){if(Date.now()-lastRx>35000)lost();else link.send({type:'ping'})}
+  },8500)
+ }
+ begin().catch(()=>{if(alive())stopped('No se pudo abrir la mesa. Recarga la app y comprueba los permisos del navegador.')})
+}
+
 function sharingOptions(back){
  const box=tool('Platos compartidos');
  box.append(node('p','Marca lo que se divide en partes iguales. Lo demás se reparte por unidades. Para cambiar un producto ya asignado, edítalo en Consumos.'));
@@ -2964,6 +3391,8 @@ function validTable(names,rows){
  })
 }
 function acceptCode(text){
+ if(activeTable)return;
+ if(text.trim().includes('#mesa='))return inviteLive(text.trim());
  try{
   const data=text.trim().split('#cc=')[1];
   if(!data||data.length>100000)throw Error();
@@ -2975,7 +3404,7 @@ function acceptCode(text){
  }catch{tool('Revisa el código').append(node('p','Se necesita un QR de mesa o de respuesta de Cuentas Claras.'),action('Volver a leer',readCode))}
 }
 function readFragment(){
- if(!location.hash.startsWith('#cc='))return;
+ if(!location.hash.startsWith('#cc=')&&!location.hash.startsWith('#mesa='))return;
  let code=location.hash;history.replaceState(null,'',location.pathname+location.search);acceptCode(code)
 }
 window.addEventListener('hashchange',readFragment);
@@ -3330,7 +3759,7 @@ function tutorial(step=0){
   let checks=['Ana','Luis'].map(n=>tick(d,n+' · $3.500',false,()=>{
    let left=checks.filter(c=>!c.checked).length;count.textContent=left?(left===1?'Queda 1 jugo':'Quedan 2 jugos'):'Todo asignado · $7.000';next.disabled=!!left
   }));
-  box.append(node('p','En Consumos puedes pasar el celular o usar la mesa por QR. Desliza un producto a la derecha para editarlo o a la izquierda para eliminarlo.'))
+  box.append(node('p','En Consumos puedes pasar el celular o usar Mesa por QR. En vivo, cada persona escanea una vez y marca sus platos. Mantén abierta la mesa hasta terminar. Desliza un producto a la derecha para editarlo o a la izquierda para eliminarlo.'))
  }
  box.append(next);if(step)box.append(action('Atrás',()=>tutorial(step-1)))
 }
