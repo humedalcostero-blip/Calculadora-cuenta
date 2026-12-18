@@ -1,19 +1,19 @@
-const prefix='cc-lector-',cacheName=prefix+'v2';
+const prefix='cc-lector-',cacheName=prefix+'v3';
 const root=self.registration.scope;
 const allowed=['lector/motor.txt','lector/runtime.wasm','lector/rec.bin','lector/det.bin','lector/ort.js'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(cacheName);
  const shell=['index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
  await cache.addAll(shell.map(path=>new Request(new URL(path,root),{cache:'reload'})));
- if((await caches.keys()).includes(prefix+'v1')){
-  const old=await caches.open(prefix+'v1');
+ for(const version of (await caches.keys()).filter(n=>n===prefix+'v1'||n===prefix+'v2')){
+  const old=await caches.open(version);
   for(const name of allowed){const saved=await old.match(new URL(name,root));if(saved)await cache.put(new URL(name,root),saved)}
  }
  await self.skipWaiting()
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- for(let k of await caches.keys())if(k.startsWith(prefix)&&k!==cacheName)await caches.delete(k);
- await self.clients.claim()
+ await self.clients.claim();
+ for(let k of await caches.keys())if(k.startsWith(prefix)&&k!==cacheName)await caches.delete(k)
 })()));
 self.addEventListener('fetch',event=>{
  const req=event.request;
