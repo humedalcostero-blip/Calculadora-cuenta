@@ -1,11 +1,11 @@
-const prefix='cc-lector-',cacheName=prefix+'v5';
+const prefix='cc-lector-',cacheName=prefix+'v6';
 const root=self.registration.scope;
 const allowed=['lector/motor.txt','lector/runtime.wasm','lector/rec.bin','lector/det.bin','lector/ort.js'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(cacheName);
  const shell=['index.html','manifest.webmanifest','icon-192.png','icon-512.png','lector/jsQR.js','lector/peerjs.min.js'];
  await cache.addAll(shell.map(path=>new Request(new URL(path,root),{cache:'reload'})));
- for(const version of (await caches.keys()).filter(n=>n===prefix+'v1'||n===prefix+'v2'||n===prefix+'v3'||n===prefix+'v4')){
+ for(const version of (await caches.keys()).filter(n=>n===prefix+'v1'||n===prefix+'v2'||n===prefix+'v3'||n===prefix+'v4'||n===prefix+'v5')){
   const old=await caches.open(version);
   for(const name of allowed){const saved=await old.match(new URL(name,root));if(saved)await cache.put(new URL(name,root),saved)}
  }

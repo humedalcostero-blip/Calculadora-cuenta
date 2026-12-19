@@ -318,6 +318,12 @@ dialog::backdrop{background:#001d19a6}
 #plusBody .liveDetail small{margin:4px 0}
 #plusBody .liveItem .tick{margin:0}
 #plusBody .livePin{pointer-events:none}
+</style><style>
+#apkDirect{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;margin:14px 0 6px;border:1px solid var(--edge);border-radius:17px;background:var(--tint);color:inherit;text-decoration:none;text-align:left;font-size:14px}
+#apkDirect small,.ccLedger small{display:block;font-weight:400;font-size:12px;margin-top:3px}
+#apkDirect b{border-radius:30px;background:#133e33;color:white;padding:11px 14px;font-size:13px}
+.ccLedger{padding:14px;background:var(--tint);border-radius:16px;margin-bottom:12px}.ccLedger h3{margin:0}.ccLedger div{display:flex;justify-content:space-between;gap:12px;margin-top:10px;overflow-wrap:anywhere}.ccLedger strong{white-space:nowrap}
+#ccDoneStatus{display:block;width:100%;font-size:14px;line-height:1.5}
 </style></head><body>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
 <defs>
@@ -365,7 +371,8 @@ dialog::backdrop{background:#001d19a6}
 <button class="lime" id="scanNow"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg> Escanear boleta</button>
 <button id="manual"><svg class="icon" aria-hidden="true"><use href="#i-pen"/></svg> Ingresar a mano</button>
 </div>
-<section class="frequent"><h2>Mis grupos</h2><div id="homeGroups"></div><div class="extras"><button class="mini" id="tripHome">Viajes</button><button class="mini" id="statsHome">Mis gastos</button><button class="mini" id="readHome">Leer QR</button><button class="mini" id="tourHome">Cómo usar</button><button class="mini" id="installHome">Instalar</button></div><button id="newHome" class="secondary full" hidden>Empezar otra cuenta</button></section>
+<a id="apkDirect" download="Cuentas-Claras-1.1.0.apk" href="https://github.com/humedalcostero-blip/Calculadora-cuenta/releases/download/v1.1.0/Cuentas-Claras-1.1.0.apk"><strong>App para Android<small>1.1.0 · 19,5 MB · Gratis</small></strong><b>Descargar APK ↓</b></a>
+<section class="frequent"><h2>Mis grupos</h2><div id="homeGroups"></div><div class="extras"><button class="mini" id="tripHome">Viajes</button><button class="mini" id="ledgerHome">Saldos</button><button class="mini" id="statsHome">Mis gastos</button><button class="mini" id="readHome">Leer QR</button><button class="mini" id="tourHome">Cómo usar</button><button class="mini" id="installHome">Instalar</button></div><button id="newHome" class="secondary full" hidden>Empezar otra cuenta</button></section>
 </div>
 <nav class="dock" aria-label="Menú principal"><button id="homeNav" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg> Inicio</button><button id="groupsNav"><svg class="icon" aria-hidden="true"><use href="#i-group"/></svg> Grupos</button><button id="openHistory"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg> Historial</button></nav>
 </section>
@@ -512,7 +519,7 @@ dialog::backdrop{background:#001d19a6}
 <p id="storageInfo" role="status"></p><button class="mini" id="prepare">Descargar lector</button>
 <button class="mini" id="freeSpace" hidden>Liberar espacio del lector</button>
 <p>Opcional. Puedes consultar las correcciones públicas de GitHub. Solo se descarga el diccionario, sin enviar datos de tu cuenta.</p>
-<button class="mini" id="updateNames" type="button">Actualizar nombres desde GitHub</button></details>
+<button class="mini" id="updateNames" type="button">Actualizar nombres desde GitHub</button><label class="checktip"><input type="checkbox" id="namesAuto">Consultar correcciones de GitHub al iniciar, como máximo una vez al día. No se envían fotos ni cuentas.</label></details>
 
 <p style="margin:12px 0 0;font-size:12px"><span id="dictStatus">Correcciones locales activas.</span></p><input type="file" accept="image/*" capture="environment" id="rCam" style="display:none">
 <input type="file" accept="image/*" id="rFile" style="display:none">
@@ -531,7 +538,7 @@ dialog::backdrop{background:#001d19a6}
 <div id="rRows"></div>
 <button id="rAdd" class="light">＋ Agregar fila</button>
 <button class="mini" id="nextPhoto">Añadir otra foto de esta boleta</button><input id="moreFile" type="file" accept="image/*" hidden>
-<p>Si la boleta es larga, agrega las fotos en orden. Evita repetir filas. Usa los totales de la última foto.</p>
+<p>Si la boleta es larga, agrega las fotos en orden. Si se repiten filas entre fotos, se ajustan solo cuando coincide el total. Usa los totales de la última foto.</p>
 <p>Ingresa el total de cada fila. El precio unitario se calcula automáticamente.</p>
 <div class="scanFlex">
 <label>Descuento $<input id="rDiscount" inputmode="decimal"></label>
@@ -545,7 +552,7 @@ dialog::backdrop{background:#001d19a6}
 <p>Es opcional. Marca solo nombres de productos. Evita datos personales. GitHub mostrará públicamente ambos textos y tu usuario si confirmas la publicación allí. La foto, los precios y los participantes quedan en tu dispositivo.</p>
 <div id="dictList"></div>
 <p>Se cuenta un voto por cuenta de GitHub. Con un 80 % de acuerdo, tres votos generan una sugerencia y cinco aplican el nombre. Puedes deshacerlo. Tus correcciones locales tienen prioridad.</p>
-</details><details><summary>Texto leído y opciones</summary><button class="light" id="rAgain">Releer la foto completa</button><button class="light" id="rForget">Borrar nombres recordados</button><pre id="rRaw"></pre></details><div class="acceptBar"><button id="rAccept">Importar y asignar</button></div></div></div></dialog>
+</details><details><summary>Texto leído y opciones</summary><button class="light" id="improvePhoto">Ajustar bordes y sombras</button><button class="light" id="rAgain">Releer la foto completa</button><button class="light" id="rForget">Borrar nombres recordados</button><pre id="rRaw"></pre></details><div class="acceptBar"><button id="rAccept">Importar y asignar</button></div></div></div></dialog>
 <dialog id="assignDialog" aria-labelledby="assignTitle">
 <div class="assignTop">
 <div class="spread"><button id="closeAssignmentDialog" class="plain" aria-label="Volver"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><span id="counter"></span><strong id="percent"></strong></div>
@@ -1419,15 +1426,17 @@ function votesFrom(issues){
   if(!votes.has(k))votes.set(k,new Map());
   let users=votes.get(k);
   if(!users.has(issue.user.id))users.set(issue.user.id,value);
+  else if(users.get(issue.user.id)!==value)users.set(issue.user.id,null);
  }
  for(let [key,users] of votes){
   const counts=new Map();
   for(let name of users.values()){
+   if(!name)continue;
    let k=keyOf(name),entry=counts.get(k)||{name,count:0};
    entry.count++;counts.set(k,entry)
   }
   let best=[...counts.values()].sort((a,b)=>b.count-a.count)[0];
-  if(best.count>=3&&best.count/users.size>=.8)dictionary.push([key,best])
+  if(best&&best.count>=3&&best.count/users.size>=.8)dictionary.push([key,best])
  }
  return dictionary
 }
@@ -1571,6 +1580,14 @@ async function scan(full=false){
  let result=receipt(await readPhoto(picture,mode));if(id!==scanRun)return;
  results.push(result);if(result.exact)break
  }}
+ if(!full&&!results.some(r=>r.exact)){
+  try{
+   el('rProgress').textContent='Ajustando bordes y sombras…';
+   const enhanced=await enhancePaper(picture);if(id!==scanRun)return;
+   const improved=receipt(await readPhoto(enhanced,8));if(id!==scanRun)return;
+   if(improved.exact)results.unshift(improved)
+  }catch{if(id!==scanRun)return}
+ }
  if(full&&source&&results[0].rows.length===0){review(source);el('rProgress').textContent='No se encontraron nuevas filas. Se conserva la lectura anterior.';return}
  let chosen=results.find(x=>x.byColumn&&x.exact)||bestScan(results);
  if(net&&!chosen.byColumn){
@@ -1636,7 +1653,7 @@ function paidValue(){
  return Number.isFinite(amount)&&amount>=0&&amount<=MAX_AMOUNT?amount:null;
 }
 function restorePaid(data){el("actualPaid").value=data.paid==null?"":String(data.paid).replace(".",",")}
-function snapshot(){return JSON.parse(JSON.stringify({report:reportNow(),people:people,products:products,tipPayers:tipPayers,guest:guest,rules:rules,recheck:!!clearReason,tipMode:tipMode,received:receivedPayments,tip:String(Math.max(0,num(el("tip").value))),discount:el("discount").value.trim()?String(priceOf("discount")||0):"",surcharge:el("surcharge").value.trim()?String(priceOf("surcharge")||0):"",receipt:el("receiptTotal").value.trim()?String(priceOf("receiptTotal")||0):"",paid:paidValue(),started:accountStarted,title:el("historyName").value}));}
+function snapshot(){return JSON.parse(JSON.stringify({balances:hasPayer&&reportNow()?netOwed.map(roundCents):null,report:reportNow(),people:people,products:products,tipPayers:tipPayers,guest:guest,rules:rules,recheck:!!clearReason,tipMode:tipMode,received:receivedPayments,tip:String(Math.max(0,num(el("tip").value))),discount:el("discount").value.trim()?String(priceOf("discount")||0):"",surcharge:el("surcharge").value.trim()?String(priceOf("surcharge")||0):"",receipt:el("receiptTotal").value.trim()?String(priceOf("receiptTotal")||0):"",paid:paidValue(),started:accountStarted,title:el("historyName").value}));}
 function restoreSnapshot(data,resetDrafts){
   homeVisible=false;
   people=data.people;products=data.products;tipPayers=data.tipPayers;guest=data.guest??-1;rules=cleanRules(data.rules,people.length);lastAssignment=[];paidBasis="";clearReason=data.recheck?recheckText:"";el("paymentFilter").value="";tipMode=data.tipMode||"equal";restorePaid(data);
@@ -2307,14 +2324,14 @@ function validateAccount(raw){
   var payers=raw.tipPayers===undefined?peopleNames.map(function(_,i){return i;}):indices(raw.tipPayers);
   if(peopleNames.length && !payers.length)payers=[0];
   if(raw.received!==undefined&&(!Array.isArray(raw.received)||raw.received.length>peopleNames.length))throw Error("Pagos no válidos.");
-  return {report:validReport(raw,peopleNames),recheck:!!raw.recheck,rules:cleanRules(raw.rules,peopleNames.length),people:peopleNames,products:cleanProducts,tipPayers:payers,tipMode:raw.tipMode==="weighted"||(raw.tipMode===undefined&&cleanProducts.length===0)?"weighted":"equal",guest:Number.isInteger(raw.guest)&&raw.guest>=0&&raw.guest<peopleNames.length&&peopleNames.length>1?raw.guest:-1,received:peopleNames.map(function(_,i){return roundCents(amount((raw.received||[])[i],0));}),tip:String(amount(raw.tip,10)),discount:String(amount(raw.discount,0)),surcharge:String(amount(raw.surcharge,0)),paid:raw.paid==null||raw.paid===""?null:amount(raw.paid,0),receipt:raw.receipt===undefined||raw.receipt===""?"":String(amount(raw.receipt,0)),started:Boolean(raw.started)&&peopleNames.length>0,title:typeof raw.title==="string"?raw.title.slice(0,100):""};
+  return {balances:Array.isArray(raw.balances)&&raw.balances.length===peopleNames.length&&raw.balances.every(n=>Number.isFinite(n)&&Math.abs(n)<=MAX_AMOUNT)&&Math.abs(sumOf(raw.balances))<.01?raw.balances:null,report:validReport(raw,peopleNames),recheck:!!raw.recheck,rules:cleanRules(raw.rules,peopleNames.length),people:peopleNames,products:cleanProducts,tipPayers:payers,tipMode:raw.tipMode==="weighted"||(raw.tipMode===undefined&&cleanProducts.length===0)?"weighted":"equal",guest:Number.isInteger(raw.guest)&&raw.guest>=0&&raw.guest<peopleNames.length&&peopleNames.length>1?raw.guest:-1,received:peopleNames.map(function(_,i){return roundCents(amount((raw.received||[])[i],0));}),tip:String(amount(raw.tip,10)),discount:String(amount(raw.discount,0)),surcharge:String(amount(raw.surcharge,0)),paid:raw.paid==null||raw.paid===""?null:amount(raw.paid,0),receipt:raw.receipt===undefined||raw.receipt===""?"":String(amount(raw.receipt,0)),started:Boolean(raw.started)&&peopleNames.length>0,title:typeof raw.title==="string"?raw.title.slice(0,100):""};
 }
 function accountTotal(data){
   var subtotal=data.products.reduce(function(a,p){return a+p.price;},0),base=Math.max(0,subtotal-discounts(data.products,data.rules||defaults(),num(data.discount),data.people).amount);
   const gross=base+(data.rules?.tipGross?subtotal:base)*num(data.tip)/100+num(data.surcharge);
   return data.paid!=null&&gross>0?data.paid:gross;
 }
-function accountFingerprint(data){var copy=JSON.parse(JSON.stringify(data));delete copy.report;delete copy.title;delete copy.started;return JSON.stringify(copy);}
+function accountFingerprint(data){var copy=JSON.parse(JSON.stringify(data));delete copy.report;delete copy.balances;delete copy.title;delete copy.started;return JSON.stringify(copy);}
 function exportBackup(){
   var payload={format:"cuenta-compartida",version:1,exportedAt:new Date().toISOString(),current:validateAccount(snapshot()),history:historyAccounts};
   var blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),link=document.createElement("a");
@@ -2774,12 +2791,21 @@ function capturePage(){
 }
 function joinPage(){
  if(!previousScan)return;
- const prev=previousScan;
- el('rRows').prepend(...prev.rows);
+ const prev=previousScan,box=el('rRows'),rows=[...box.children],amount=d=>pesos(d.children[2]);
+ const same=(a,b)=>amount(a)===amount(b)&&pesos(a.children[0])===pesos(b.children[0])&&simplifyName(a.children[1].value)===simplifyName(b.children[1].value);
+ const total=readAmount(el('rTotal')),due=roundCents([...prev.rows,...rows].reduce((v,d)=>v+amount(d),0)-readAmount(el('rDiscount'))+readAmount(el('rTip')));
+ box.prepend(...prev.rows);
+ if(total>0&&due>total)for(let n=Math.min(prev.rows.length,rows.length);n>0;n--){
+  let overlap=rows.slice(0,n);
+  if(!overlap.every((d,i)=>same(d,prev.rows[prev.rows.length-n+i]))||roundCents(due-overlap.reduce((v,d)=>v+amount(d),0))!==total)continue;
+  overlap.forEach(d=>d.remove());
+  const restore=action('Restaurar '+n+' filas superpuestas',()=>{prev.rows.at(-1).after(...overlap);restore.remove();balance()});
+  el('rNote').append(' ',restore);break
+ }
  for(const [id,key] of [['rTip','tip'],['rDiscount','discount'],['rTotal','total']])if(!readAmount(el(id)))el(id).value=prev[key];
  if(prev.used)el('rUse').checked=true;
  el('rRaw').textContent=prev.text+'\n——\n'+el('rRaw').textContent;
- el('rNote').textContent+=' Se conservaron las filas anteriores. Verifica los solapamientos y el total de la última foto.';
+ el('rNote').append(' Verifica la unión y el total de la última foto.');
 }
 function frame(){
  const img=el('rPhoto'),canvas=el('trimCanvas');
@@ -2854,7 +2880,7 @@ el('prepare').onclick=async()=>{
  try{
   if(!navigator.serviceWorker)throw Error();
   await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(reject,12000))]);
-  const cache=await caches.open('cc-lector-v5');
+  const cache=await caches.open('cc-lector-v6');
   for(const name of assets)if(!await cache.match(name))await cache.add(name);
   await offlineState()
  }catch{el('storageInfo').textContent='No se pudo descargar el lector. Revisa tu conexión y el espacio disponible.'}
@@ -2877,7 +2903,7 @@ if('serviceWorker' in navigator){
 }
 el('reloadApp').onclick=()=>location.reload();
 el('updateNames').onclick=refreshCommunity;
-try{const saved=JSON.parse(localStorage.getItem(dictKey));if(saved?.data)communityMap=new Map(saved.data)}catch{}
+try{const saved=JSON.parse(localStorage.getItem(dictKey));if(saved?.data&&Date.now()-saved.time<7*86400000)communityMap=new Map(saved.data)}catch{}
 offlineState();
 
 // Herramientas locales. Las vistas de visitantes solo modifican un borrador en memoria.
@@ -3186,6 +3212,8 @@ function runLive(info,hosting){
    summary.textContent='Ver reparto · '+productCount(s.rows.length);
    if(overview.open)showBreakdown();
    roster.replaceChildren(...s.names.map((n,i)=>node('span',(s.done.includes(i)?'✓ ':s.busy.includes(i)?'● ':'')+n+(s.invited.includes(i)?' 🎂':''),s.busy.includes(i)?'online':'')));
+   const pending=s.names.filter((n,i)=>!s.done.includes(i));
+   const info=node('strong',s.done.length+' de '+s.names.length+' confirmaron'+(pending.length?' · Faltan '+pending.join(', '):' · Todos listos'));info.id='ccDoneStatus';info.setAttribute('role','status');roster.prepend(info);
    if(!el('storageNotice').classList.contains('hidden'))warn('El navegador no permite guardar en este equipo. No recargues hasta terminar.')
   }
   const next=String(seat)+'/'+done;
@@ -3764,6 +3792,99 @@ function tutorial(step=0){
  box.append(next);if(step)box.append(action('Atrás',()=>tutorial(step-1)))
 }
 el('tourHome').onclick=()=>tutorial();
+function ledgerHome(){
+ const box=tool('Saldos pendientes'),latest=new Map();
+ for(const h of historyAccounts){
+  const k=h.data.rules.desk||h.id;
+  if(!latest.has(k)||h.date>latest.get(k).date)latest.set(k,h)
+ }
+ const entries=[...latest.values()].filter(h=>h.data.balances);
+ box.append(node('p','Último guardado de cada cuenta con pagador. Guarda de nuevo después de registrar abonos. Las cuentas antiguas se incluyen al volver a guardarlas.'));
+ if(entries.length){
+  const filter=field(box,'Buscar por persona o cuenta'),area=part(box);
+  function draw(){
+   area.replaceChildren();
+   let total=0,count=0;
+   for(const h of entries){
+    const group=node('div',null,'ccLedger');
+    group.append(node('h3',h.name),node('small',new Date(h.date).toLocaleDateString('es-CL')));
+    const table=h.data.balances.map((v,i)=>[h.data.people[i],v]).filter(([n,v])=>v&&simplifyName(n+' '+h.name).includes(simplifyName(filter.value)));
+    if(!table.length)continue;
+    for(const [name,v] of table){
+     const line=node('div');line.append(node('span',name),node('strong',(v<0?'Recibe ':'Debe ')+moneyExact(Math.abs(v))));
+     group.append(line);total+=Math.max(0,v)
+    }
+    area.append(group);count++
+   }
+   area.prepend(node('h3',!count?'Sin saldos para mostrar':filter.value?'Resultados de la búsqueda':'Por cobrar · '+moneyExact(total)))
+  }
+  filter.oninput=draw;draw()
+ }else box.append(node('h3','Aún no hay saldos guardados'));
+ box.append(action('Abrir historial',()=>{endTool();openHistory()}))
+}
+el('ledgerHome').onclick=ledgerHome;
+el('namesAuto').checked=localRead('namesAuto',false)===true;
+el('namesAuto').onchange=e=>{localWrite('namesAuto',e.target.checked);if(e.target.checked)refreshCommunity()};
+if(el('namesAuto').checked&&navigator.onLine){
+ let last=localRead('namesChecked',0);if(Date.now()-last>86400000){localWrite('namesChecked',Date.now());refreshCommunity()}
+}
+
+// Detecta los bordes laterales del papel y compensa sombras por luminancia local.
+async function enhancePaper(file){
+ const img=await createImageBitmap(file),scale=Math.min(1,2000/Math.max(img.width,img.height)),w=Math.round(img.width*scale),h=Math.round(img.height*scale);
+ const ctx=surface(w,h);ctx.drawImage(img,0,0,w,h);img.close();
+ if(w<300||h<300)throw Error('Resolución');
+ const src=ctx.getImageData(0,0,w,h),lum=new Uint8Array(w*h),acc=new Float64Array((w+1)*(h+1)),stride=w+1;
+ for(let y=0;y<h;y++){
+  let sum=0;
+  for(let x=0;x<w;x++){
+   const k=y*w+x;
+   sum+=lum[k]=(src.data[4*k]*3+src.data[4*k+1]*6+src.data[4*k+2])/10;
+   acc[(y+1)*stride+x+1]=sum+acc[y*stride+x+1]
+  }
+ }
+ function mean(x,y,r){
+  const a=Math.max(0,x-r),b=Math.min(w,x+r+1),c=Math.max(0,y-r),d=Math.min(h,y+r+1);
+  return (acc[d*stride+b]-acc[c*stride+b]-acc[d*stride+a]+acc[c*stride+a])/((b-a)*(d-c))
+ }
+ function edge(dir){
+  const pts=[],r=Math.max(4,Math.round(w/100));
+  for(let y=Math.floor(.18*h);y<.86*h;y+=Math.round(h/42)){
+   let best=38,px;
+   for(let x=dir>0?2*r:w-2*r;dir>0?x<w*.4:x>w*.6;x+=dir*2){
+    const d=mean(x+dir*r,y,r)-mean(x-dir*r,y,r);
+    if(d>best){best=d;px=x}
+   }
+   if(px)pts.push([y,px])
+  }
+  let win=null,n=14;
+  for(const [y,x] of pts)for(const [v,u] of pts){
+   if(v-y<h*.25)continue;
+   const m=(u-x)/(v-y),b=x-m*y;
+   if(Math.abs(m)>.25)continue;
+   const k=pts.filter(([Y,X])=>Math.abs(m*Y+b-X)<.019*w).length;
+   if(k>n){win=Y=>Math.max(0,Math.min(w,b+m*Y-dir*w*.018));n=k}
+  }
+  return win
+ }
+ const left=edge(1),right=edge(-1),crop=left&&right&&[0,h].every(y=>right(y)-left(y)>w*.38);
+ const width=crop?Math.round(right(h/2)-left(h/2)):w,dst=surface(width,h),pixels=dst.createImageData(width,h),r=Math.round(w*.022);
+ for(let y=0;y<h;y++){
+  const a=crop?left(y):0,s=crop?(right(y)-a)/width:1;
+  for(let x=0;x<width;x++){
+   const p=Math.floor(a+x*s),i=(y*width+x)*4,gray=lum[y*w+p],v=248+(gray-mean(p,y,r))*2.65;
+   pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=v;pixels.data[i+3]=255
+  }
+ }
+ dst.putImageData(pixels,0,0);
+ return new Promise((resolve,reject)=>dst.canvas.toBlob(b=>b?resolve(b):reject(Error('Foto')),'image/png'))
+}
+el('improvePhoto').onclick=async()=>{
+ if(!picture||!confirm('Se volverá a leer la foto y se reemplazarán las correcciones de esta sección. ¿Continuar?'))return;
+ const v=photoVersion;
+ try{const b=await enhancePaper(picture);if(v===photoVersion)await setPhoto(b,false)}catch{if(v===photoVersion)el('rNote').textContent='Prueba con una imagen más grande o recorta la foto.'}
+};
+
 let installRequest;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installRequest=e});
 window.addEventListener('appinstalled',()=>el('installHome').hidden=true);
