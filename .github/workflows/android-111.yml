@@ -1,0 +1,25 @@
+name: Publicar APK firmado 1.1.1
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'descargas/cc111-01'
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Comprobar el APK y publicar en Releases
+        working-directory: descargas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cat cc111-00 cc111-01 > Cuentas-Claras-1.1.1.apk
+          echo 'a6f48c464a3080e801cf4a32936ba01e0a4f6b8bb4f1dd3786470ff685a70d46  Cuentas-Claras-1.1.1.apk' | sha256sum -c -
+          gh release create v1.1.1 Cuentas-Claras-1.1.1.apk SHA256SUMS --target "$GITHUB_SHA" --title "Cuentas Claras 1.1.1 · Android" --notes "Corrige ERR_EMPTY_RESPONSE al abrir el modo compatible desde Android. Incluye un acceso alternativo a la página web. Para actualizar, abre el APK sin desinstalar la versión anterior."
