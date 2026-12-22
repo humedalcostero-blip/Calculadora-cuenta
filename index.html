@@ -371,7 +371,7 @@ dialog::backdrop{background:#001d19a6}
 <button class="lime" id="scanNow"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg> Escanear boleta</button>
 <button id="manual"><svg class="icon" aria-hidden="true"><use href="#i-pen"/></svg> Ingresar a mano</button>
 </div>
-<a id="apkDirect" download="Cuentas-Claras-1.1.1.apk" href="https://github.com/humedalcostero-blip/Calculadora-cuenta/releases/download/v1.1.1/Cuentas-Claras-1.1.1.apk"><strong>App para Android<small>1.1.1 · 19,5 MB · Gratis</small></strong><b>Descargar APK ↓</b></a>
+<a id="apkDirect" download="Cuentas-Claras-1.1.2.apk" href="https://github.com/humedalcostero-blip/Calculadora-cuenta/releases/download/v1.1.2/Cuentas-Claras-1.1.2.apk?download=1"><strong>App para Android<small>1.1.2 · 19,5 MB · Gratis</small></strong><b>Descargar APK ↓</b></a>
 <section class="frequent"><h2>Mis grupos</h2><div id="homeGroups"></div><div class="extras"><button class="mini" id="tripHome">Viajes</button><button class="mini" id="ledgerHome">Saldos</button><button class="mini" id="statsHome">Mis gastos</button><button class="mini" id="readHome">Leer QR</button><button class="mini" id="tourHome">Cómo usar</button><button class="mini" id="installHome">Instalar</button></div><button id="newHome" class="secondary full" hidden>Empezar otra cuenta</button></section>
 </div>
 <nav class="dock" aria-label="Menú principal"><button id="homeNav" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg> Inicio</button><button id="groupsNav"><svg class="icon" aria-hidden="true"><use href="#i-group"/></svg> Grupos</button><button id="openHistory"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg> Historial</button></nav>
@@ -501,7 +501,7 @@ dialog::backdrop{background:#001d19a6}
 <div id="verification" class="muted">Escribe el total de la boleta para comprobarlo.</div>
 <div id="tipSuggestion" class="info hidden"></div>
 </div>
-</div></details><details class="share-options"><summary>Opciones del mensaje</summary><label class="check-label"><input id="previewBeforeShare" type="checkbox">Ver antes de compartir</label><label class="check-label"><input id="includeTransfer" type="checkbox">Incluir mis datos de transferencia</label><p class="muted">Puedes guardar los datos en Preferencias. Se incluyen solo si activas esta opción.</p></details>
+</div></details><details class="share-options"><summary>Opciones del mensaje</summary><label for="billDate">Fecha de la cuenta (opcional)</label><input id="billDate" type="date"><label class="check-label"><input id="previewBeforeShare" type="checkbox">Ver antes de compartir</label><label class="check-label"><input id="includeTransfer" type="checkbox">Incluir mis datos de transferencia</label><p class="muted">Puedes guardar los datos en Preferencias. Se incluyen solo si activas esta opción.</p></details>
 <div class="tools"><button class="secondary" id="shareResult">Compartir por persona</button><button class="secondary" id="wholeImage">Imagen de la cuenta</button><button class="secondary" id="tripBill">Agregar a viaje</button><button class="secondary" id="clearAll">Nueva cuenta</button></div>
 <div class="support-box">
   <div class="support-text">
@@ -511,7 +511,7 @@ dialog::backdrop{background:#001d19a6}
   <a href="http://link.mercadopago.cl/divimesa" target="_blank" rel="noopener noreferrer" class="btn btn-support">DONACION 🍺</a>
 </div>
 </div></div>
-<div class="dock"><button class="lime" id="shareGlobal"><svg class="icon" aria-hidden="true"><use href="#i-share"/></svg> Compartir resumen</button></div>
+<div class="dock"><button class="lime" id="shareGlobal"><svg class="icon" aria-hidden="true"><use href="#i-share"/></svg> Compartir cuenta completa</button></div>
 </section></section></main>
 <dialog id="plusDialog" aria-labelledby="plusTitle"><div class="share-dialog-content"><div class="share-dialog-head"><h2 id="plusTitle"></h2><button class="dialog-close" data-close="plusDialog" aria-label="Cerrar">×</button></div><div id="plusBody"></div></div></dialog>
 <dialog id="scanPick"><div class="share-dialog-content"><div class="share-dialog-head"><h2>Escanear boleta</h2><button class="dialog-close" data-close="scanPick" aria-label="Cerrar">×</button></div><p>Incluye los precios y el total. La foto se procesa en tu dispositivo.</p>
@@ -706,7 +706,7 @@ function load(){
     if(current){
       var data=validateAccount(JSON.parse(current));
       people=data.people;products=data.products;tipPayers=data.tipPayers;guest=data.guest??-1;rules=cleanRules(data.rules,people.length);lastAssignment=[];paidBasis="";clearReason=data.recheck?recheckText:"";el("paymentFilter").value="";tipMode=data.tipMode||"equal";restorePaid(data);receivedPayments=data.received;accountStarted=data.started;
-      el("tip").value=data.tip;el("discount").value=data.discount;el("surcharge").value=data.surcharge;el("receiptTotal").value=data.receipt;el("historyName").value=data.title;
+      el("tip").value=data.tip;el("discount").value=data.discount;el("surcharge").value=data.surcharge;el("receiptTotal").value=data.receipt;el("billDate").value=data.billDate||"";el("historyName").value=data.title;
       return;
     }
     people=JSON.parse(localStorage.getItem("cuenta4_people")||"[]");
@@ -1653,13 +1653,13 @@ function paidValue(){
  return Number.isFinite(amount)&&amount>=0&&amount<=MAX_AMOUNT?amount:null;
 }
 function restorePaid(data){el("actualPaid").value=data.paid==null?"":String(data.paid).replace(".",",")}
-function snapshot(){return JSON.parse(JSON.stringify({balances:hasPayer&&reportNow()?netOwed.map(roundCents):null,report:reportNow(),people:people,products:products,tipPayers:tipPayers,guest:guest,rules:rules,recheck:!!clearReason,tipMode:tipMode,received:receivedPayments,tip:String(Math.max(0,num(el("tip").value))),discount:el("discount").value.trim()?String(priceOf("discount")||0):"",surcharge:el("surcharge").value.trim()?String(priceOf("surcharge")||0):"",receipt:el("receiptTotal").value.trim()?String(priceOf("receiptTotal")||0):"",paid:paidValue(),started:accountStarted,title:el("historyName").value}));}
+function snapshot(){return JSON.parse(JSON.stringify({balances:hasPayer&&reportNow()?netOwed.map(roundCents):null,report:reportNow(),people:people,products:products,tipPayers:tipPayers,guest:guest,rules:rules,recheck:!!clearReason,tipMode:tipMode,received:receivedPayments,tip:String(Math.max(0,num(el("tip").value))),discount:el("discount").value.trim()?String(priceOf("discount")||0):"",surcharge:el("surcharge").value.trim()?String(priceOf("surcharge")||0):"",receipt:el("receiptTotal").value.trim()?String(priceOf("receiptTotal")||0):"",paid:paidValue(),started:accountStarted,billDate:el("billDate").value,title:el("historyName").value}));}
 function restoreSnapshot(data,resetDrafts){
   homeVisible=false;
   people=data.people;products=data.products;tipPayers=data.tipPayers;guest=data.guest??-1;rules=cleanRules(data.rules,people.length);lastAssignment=[];paidBasis="";clearReason=data.recheck?recheckText:"";el("paymentFilter").value="";tipMode=data.tipMode||"equal";restorePaid(data);
   receivedPayments=people.map(function(_,i){return num((data.received||[])[i]);});
   accountStarted=Boolean(data.started)&&people.length>0;showingDetails=false;
-  el("tip").value=data.tip;el("discount").value=data.discount;el("surcharge").value=data.surcharge;el("receiptTotal").value=data.receipt||"";el("historyName").value=data.title||"";
+  el("tip").value=data.tip;el("discount").value=data.discount;el("surcharge").value=data.surcharge;el("receiptTotal").value=data.receipt||"";el("billDate").value=data.billDate||"";el("historyName").value=data.title||"";
   if(resetDrafts){el("personName").value="";el("productName").value="";el("productPrice").value="";el("productQuantity").value="1";updateProductPreview();}
   el("productSearch").value="";el("pendingOnly").checked=false;normalizeProducts();renderAll();
 }
@@ -2130,7 +2130,120 @@ function buildPersonShareText(index){
   return lines.join("\n");
 }
 
+// El mensaje usa exclusivamente los importes ya calculados y el plan de transferencias.
 function buildGlobalShareText(){
+ const bill=calculationSummary,ids=seats(),guests=ids.filter(invited);
+ const plain=value=>String(value).replace(/[\r\n]+/g,' ').trim();
+ const name=i=>plain(people[i]);
+ const title=plain(el('historyName').value),date=el('billDate').value;
+ const birthday=/\bcumple(?:años|anos)?\b/i.test(title);
+ const plural=(n,one,many)=>n+' '+(n===1?one:many);
+ const signed=v=>(v<0?'−':'')+moneyExact(Math.abs(v));
+ const bold=t=>'*'+t+'*';
+ const lines=['🧾 *CUENTAS CLARAS*'];
+ const divider=()=>lines.push('','━━━━━━━━━━━━━━━━','');
+ const line=(label,value)=>lines.push(label+' — '+signed(value));
+ const fee=(label,value)=>{if(roundCents(value))line(label,value)};
+ const rate=(v,base)=>{
+  if(!base||!v)return '';
+  const pct=roundCents(100*v/base);
+  return pct&&Math.abs(base*pct/100-v)<.00001?' '+String(pct).replace('.',',')+'%':''
+ };
+ if(title)lines.push((birthday?'🎂 ':'')+title);
+ if(date)lines.push('📅 '+date.split('-').reverse().join('/'));
+ const counts=[plural(ids.length,'persona','personas')];
+ if(guests.length){
+  counts.push(plural(finalPayments.filter(v=>v>0).length,'paga','pagan'));
+  counts.push(plural(guests.length,'persona invitada','personas invitadas'))
+ }
+ lines.push('👥 '+counts.join(' · '));
+ const donors=ids.filter(i=>personBreakdowns[i].gift>0);
+ const recipients=guests.filter(i=>personBreakdowns[i].gift<0);
+ const giftNames=recipients.map(name).join(', ');
+ const giftLabel=birthday?'Aporte cumpleaños':recipients.length===1?'Aporte por '+giftNames:'Aporte a la invitación';
+ const tipLabel='💁 Propina';
+ const advances=ids.filter(i=>advanced[i]>0);
+ for(const i of ids.filter(i=>!invited(i)).concat(guests)){
+  const d=personBreakdowns[i],guestHere=invited(i);
+  divider();
+  lines.push((guestHere?(birthday?'🎂 ':'🎁 '):'👤 ')+bold(name(i).toUpperCase()+(guestHere?' · PERSONA INVITADA':'')),'','🍽️ Consumo');
+  if(!d.items.length)lines.push('• Sin consumo propio');
+  for(const item of d.items){
+   const part=item.units>1?' ('+item.units+' unidades)':item.dividedBy>1?' (1/'+item.dividedBy+')':'';
+   line('• '+plain(item.name)+part,item.amount)
+  }
+  lines.push('');
+  line('Subtotal',d.subtotal);
+  fee('🏷️ Descuento'+rate(d.discount,d.subtotal),-d.discount);
+  fee('Recargo',d.surcharge);
+  fee('🎁 '+(d.gift<0?'Cubierto por los demás':giftLabel),d.gift);
+  fee(tipLabel,d.tip);
+  // Incluir los centavos de las partidas mostradas para cuadrar cada bloque al peso.
+  const displayed=roundCents(d.subtotal)-roundCents(d.discount)+roundCents(d.surcharge)+roundCents(d.gift)+roundCents(d.tip);
+  const adjustment=roundCents(d.total-displayed);
+  if(adjustment)line(bill.delta?'🔄 Ajuste y redondeo':'🔄 Redondeo',adjustment);
+  const paid=num(receivedPayments[i]);
+  const sent=paid+sumOf(rules.transfers.filter(t=>t.from===i).map(t=>t.amount));
+  const received=sumOf(rules.transfers.filter(t=>t.to===i).map(t=>t.amount))+(rules.payer===i?sumOf(receivedPayments.map(num)):0);
+  const due=netOwed[i],activity=advanced[i]||sent||received;
+  lines.push('','💰 '+bold((activity?'TOTAL PERSONAL ':'TOTAL A PAGAR ')+moneyExact(d.total)));
+  if(advanced[i]){
+   if(advances.length===1)lines.push('✅ Pagó la cuenta completa.');
+   else line('Adelanto al restaurante',advanced[i])
+  }
+  if(sent)line(hasPayer?'Ya transfirió':'Abonado',sent);
+  if(received)line('Transferencias recibidas',received);
+  if(activity){
+   if(due>0)lines.push(bold('Pendiente '+moneyExact(due)));
+   else if(due<0)lines.push(bold('Saldo a favor '+moneyExact(-due)));
+   else lines.push('✅ Sin saldo pendiente.')
+  }
+  if(birthday&&guestHere&&guests.length===1)lines.push('','¡Feliz cumpleaños! 🥳')
+ }
+ divider();
+ lines.push('📊 *RESUMEN GENERAL*','');
+ line('Consumo total',bill.totalProducts);
+ fee('Descuento'+rate(bill.discount,bill.totalProducts),-bill.discount);
+ if(bill.discount)line('Subtotal',bill.totalProducts-bill.discount);
+ fee('Recargo',bill.surcharge);
+ fee('Propina'+rate(bill.tipTotal,rules.tipGross?bill.totalProducts:bill.totalProducts-bill.discount)+(rules.tipGross?' sobre el consumo bruto':''),bill.tipTotal);
+ const total=Math.round(bill.target);
+ if(bill.hasPaid||roundCents(bill.grandTotal-total)){
+  line(priceOf('receiptTotal')&&Math.abs(priceOf('receiptTotal')-bill.grandTotal)<.005?'Total boleta':'Total de la cuenta',bill.grandTotal);
+  fee('Ajuste por pago al local',bill.delta);
+  fee('Redondeo a pesos',total-bill.target)
+ }
+ lines.push('', '💵 '+bold((bill.hasPaid||hasPayer?'TOTAL PAGADO ':'TOTAL A REPARTIR ')+money(total)));
+ if(donors.length&&recipients.length){
+  const full=recipients.every(i=>!finalPayments[i]);
+  lines.push('','🎁 '+(full?'El consumo de ':'La parte cubierta de la cuenta de ')+giftNames+' se repartió entre '+plural(donors.length,'persona','personas')+'.')
+ }
+ if(bill.tipTotal){
+  const n=ids.filter(i=>personBreakdowns[i].tip>0).length;
+  const proportional=tipMode==='weighted';
+  lines.push('La propina se repartió '+(proportional?'según el consumo':'en partes iguales')+' entre '+plural(n,'persona','personas')+(proportional&&donors.length?', incluyendo el aporte por la invitación':'')+'.')
+ }
+ if(hasPayer){
+  divider();
+  const single=plan.length&&plan.every(t=>t.to===plan[0].to);
+  if(plan.length){
+   lines.push('🏦 '+bold(single?'TRANSFERENCIAS A '+name(plan[0].to).toUpperCase():'TRANSFERENCIAS PENDIENTES'),'');
+   for(const t of plan)line('• '+name(t.from)+(single?'':' → '+name(t.to)),t.amount);
+   lines.push('',bold((single?'Total por recibir ':'Total pendiente ')+moneyExact(sumOf(plan.map(t=>t.amount)))))
+  }else lines.push('✅ *Sin transferencias pendientes*')
+ }else if(receivedPayments.some(v=>num(v)>0)){
+  divider();
+  lines.push('🏦 *SALDOS PENDIENTES*','');
+  ids.forEach(i=>{if(netOwed[i])line('• '+name(i)+(netOwed[i]<0?' · devolver':''),Math.abs(netOwed[i]))});
+  if(!netOwed.some(Boolean))lines.push('✅ Sin saldos pendientes.')
+ }
+ if(el('includeTransfer').checked&&preferences.transfer.trim())lines.push('','*Datos de transferencia*',preferences.transfer.trim());
+ const difference=Math.abs(total-sumOf(finalPayments));
+ if(!difference&&!fail&&!bill.unassignedSubtotal)lines.push('','✅ Cuenta cuadrada · Diferencia $0');
+ return lines.join('\n')
+}
+
+function buildImageSummaryText(){
   var lines=[],i,j,item,names,total;
   lines.push("CUENTA COMPARTIDA");
   lines.push("");
@@ -2221,8 +2334,9 @@ function shareGlobal(){
   var text;
   calculate();
   if(people.length===0 || products.length===0){status("Agrega personas y productos antes de compartir la cuenta.");return;}
+  if(!allowShare())return;
   text=buildGlobalShareText();
-  sharePrepared("Cuenta compartida",text,"Resumen global");
+  sharePrepared("Cuenta completa",text,"Detalle de la cuenta");
 }
 
 function sharePrepared(title,text,label){
@@ -2324,7 +2438,7 @@ function validateAccount(raw){
   var payers=raw.tipPayers===undefined?peopleNames.map(function(_,i){return i;}):indices(raw.tipPayers);
   if(peopleNames.length && !payers.length)payers=[0];
   if(raw.received!==undefined&&(!Array.isArray(raw.received)||raw.received.length>peopleNames.length))throw Error("Pagos no válidos.");
-  return {balances:Array.isArray(raw.balances)&&raw.balances.length===peopleNames.length&&raw.balances.every(n=>Number.isFinite(n)&&Math.abs(n)<=MAX_AMOUNT)&&Math.abs(sumOf(raw.balances))<.01?raw.balances:null,report:validReport(raw,peopleNames),recheck:!!raw.recheck,rules:cleanRules(raw.rules,peopleNames.length),people:peopleNames,products:cleanProducts,tipPayers:payers,tipMode:raw.tipMode==="weighted"||(raw.tipMode===undefined&&cleanProducts.length===0)?"weighted":"equal",guest:Number.isInteger(raw.guest)&&raw.guest>=0&&raw.guest<peopleNames.length&&peopleNames.length>1?raw.guest:-1,received:peopleNames.map(function(_,i){return roundCents(amount((raw.received||[])[i],0));}),tip:String(amount(raw.tip,10)),discount:String(amount(raw.discount,0)),surcharge:String(amount(raw.surcharge,0)),paid:raw.paid==null||raw.paid===""?null:amount(raw.paid,0),receipt:raw.receipt===undefined||raw.receipt===""?"":String(amount(raw.receipt,0)),started:Boolean(raw.started)&&peopleNames.length>0,title:typeof raw.title==="string"?raw.title.slice(0,100):""};
+  return {balances:Array.isArray(raw.balances)&&raw.balances.length===peopleNames.length&&raw.balances.every(n=>Number.isFinite(n)&&Math.abs(n)<=MAX_AMOUNT)&&Math.abs(sumOf(raw.balances))<.01?raw.balances:null,report:validReport(raw,peopleNames),recheck:!!raw.recheck,rules:cleanRules(raw.rules,peopleNames.length),people:peopleNames,products:cleanProducts,tipPayers:payers,tipMode:raw.tipMode==="weighted"||(raw.tipMode===undefined&&cleanProducts.length===0)?"weighted":"equal",guest:Number.isInteger(raw.guest)&&raw.guest>=0&&raw.guest<peopleNames.length&&peopleNames.length>1?raw.guest:-1,received:peopleNames.map(function(_,i){return roundCents(amount((raw.received||[])[i],0));}),tip:String(amount(raw.tip,10)),discount:String(amount(raw.discount,0)),surcharge:String(amount(raw.surcharge,0)),paid:raw.paid==null||raw.paid===""?null:amount(raw.paid,0),receipt:raw.receipt===undefined||raw.receipt===""?"":String(amount(raw.receipt,0)),started:Boolean(raw.started)&&peopleNames.length>0,billDate:typeof raw.billDate==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(raw.billDate)?raw.billDate:"",title:typeof raw.title==="string"?raw.title.slice(0,100):""};
 }
 function accountTotal(data){
   var subtotal=data.products.reduce(function(a,p){return a+p.price;},0),base=Math.max(0,subtotal-discounts(data.products,data.rules||defaults(),num(data.discount),data.people).amount);
@@ -2422,7 +2536,7 @@ function resetCalculator(){
     el("tip").value=preferences.defaultTip;el("discount").value="0";el("surcharge").value="0";
     el("receiptTotal").value="";el("actualPaid").value="";
     el("personName").value="";el("productName").value="";el("productPrice").value="";
-    el("productQuantity").value="1";el("productSearch").value="";el("pendingOnly").checked=false;el("historyName").value="";updateProductPreview();
+    el("productQuantity").value="1";el("productSearch").value="";el("pendingOnly").checked=false;el("historyName").value="";el("billDate").value=localDate();updateProductPreview();
     closeAssignment();closeShareDialog();renderAll();status("Nueva cuenta creada. Agrega a las personas.");
     window.scrollTo({top:0,behavior:"smooth"});
     goHome();
@@ -2740,7 +2854,7 @@ async function imageBill(i,share){
  if(!allowShare())return;
  const ctx=surface(960,10),lines=[];
  ctx.font='32px sans-serif';
- const billText=i===null?buildGlobalShareText():buildPersonShareText(i);for(let line of billText.split('\n')){
+ const billText=i===null?buildImageSummaryText():buildPersonShareText(i);for(let line of billText.split('\n')){
   let chunk='';
   for(let part of line.split(/(\s+)/)){
    if(ctx.measureText(chunk+part).width>828){if(chunk)lines.push(chunk);chunk=''}
@@ -2880,7 +2994,7 @@ el('prepare').onclick=async()=>{
  try{
   if(!navigator.serviceWorker)throw Error();
   await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(reject,12000))]);
-  const cache=await caches.open('cc-lector-v6');
+  const cache=await caches.open('cc-lector-v7');
   for(const name of assets)if(!await cache.match(name))await cache.add(name);
   await offlineState()
  }catch{el('storageInfo').textContent='No se pudo descargar el lector. Revisa tu conexión y el espacio disponible.'}
@@ -3917,6 +4031,7 @@ el("qrDialog").addEventListener("cancel", function(event){ event.preventDefault(
 el("qrDialog").addEventListener("click", function(event){ if(event.target === this){ closeModal("qrDialog"); } });
 el("openSettings").onclick=openPreferences;el("settingsForm").onsubmit=savePreferences;
 el("copyPreview").onclick=copyPreview;el("sendPreview").onclick=function(){var data=preparedMessage;closeModal("previewDialog");sendPrepared(data.title,data.text,data.label);};
+el("billDate").onchange=()=>save();
 el("previewBeforeShare").onchange=function(){try{localStorage.setItem("cuenta4_preferences",JSON.stringify({defaultTip:preferences.defaultTip,transfer:preferences.transfer,preview:this.checked}));}catch(e){}};
 el("includeTransfer").onchange=function(){if(this.checked&&!preferences.transfer.trim()){this.checked=false;openPreferences();}};
 el("historySearch").oninput=renderHistory;el("exportBackup").onclick=exportBackup;el("importBackup").onclick=function(){el("backupFile").click();};el("backupFile").onchange=importBackup;
@@ -3984,6 +4099,7 @@ el("clearAll").onclick=resetCalculator;
   }
 }());
 
+el("billDate").value=localDate();
 load();
 loadPreferences();
 readHistory();
