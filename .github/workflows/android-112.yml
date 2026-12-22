@@ -1,0 +1,25 @@
+name: Publicar APK firmado 1.1.2
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'descargas/cc112-01'
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Comprobar el APK y publicar en Releases
+        working-directory: descargas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cat cc112-00 cc112-01 > Cuentas-Claras-1.1.2.apk
+          echo 'ef27d24db68ca3eec91d4f3147bff04aba0a0be4d0af032fd2e3a07b63fb510e  Cuentas-Claras-1.1.2.apk' | sha256sum -c -
+          gh release create v1.1.2 Cuentas-Claras-1.1.2.apk SHA256SUMS --target "$GITHUB_SHA" --title "Cuentas Claras 1.1.2 · Android" --notes "Comparte en un mensaje el detalle de cada persona, el resumen y las transferencias pendientes. El envío individual se mantiene. Actualiza sobre la versión anterior para conservar las cuentas."
